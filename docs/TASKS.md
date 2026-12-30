@@ -177,6 +177,8 @@ These are **Local** checks, with `1e-9` mm pairing tolerance. Save `2→18` mm o
 
 These are **Local** file-publication checks, not PDF validation. Begin with `pattern.pdf` containing `old`. A writer that saves `partial` and raises `OSError` must propagate the error, leave `old` byte-for-byte, and remove temporary output. A writer that returns without producing a file must fail without replacing `old`. On success, a writer that produces `new` replaces `old` exactly, with no staging files left beside the destination.
 
+**Local regression oracle:** Given an existing export containing `old`, let the writer create an empty file and return. Verify that publication raises an I/O error, the previous bytes are unchanged, and no staging output remains. This does not validate the contents of a nonempty PDF.
+
 ### L30 test oracle: resolve glue mates by face
 
 **Status: complete locally.** [The glue reference checks](../tests/test_patterns.py) passed in the 91-test local suite. H7 and H8 remain open.

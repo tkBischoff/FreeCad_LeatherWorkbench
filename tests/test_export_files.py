@@ -14,8 +14,12 @@ class ExportFileTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             target = Path(directory) / "pattern.pdf"
             target.write_bytes(b"old")
-            for writer, error in ((partial_writer, OSError), (lambda candidate: None, FileNotFoundError)):
-                with self.subTest(writer=writer), self.assertRaises(error):
+            for writer, error, message in (
+                (partial_writer, OSError, "writer failed"),
+                (lambda candidate: None, FileNotFoundError, "pattern.pdf"),
+                (lambda candidate: candidate.touch(), OSError, "empty export"),
+            ):
+                with self.subTest(writer=writer), self.assertRaisesRegex(error, message):
                     publish_export(target, writer)
                 self.assertEqual(target.read_bytes(), b"old")
                 self.assertEqual(tuple(target.parent.iterdir()), (target,))

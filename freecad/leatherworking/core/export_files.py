@@ -11,4 +11,6 @@ def publish_export(destination: Path, writer: Callable[[Path], None]) -> None:
     with TemporaryDirectory(prefix=".leather-export-", dir=destination.parent) as directory:
         candidate = Path(directory) / destination.name
         writer(candidate)
+        if candidate.stat().st_size == 0:
+            raise OSError(f"Cannot publish empty export: {destination}")
         candidate.replace(destination)
