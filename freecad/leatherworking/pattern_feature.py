@@ -110,8 +110,39 @@ def _make_valid_face(wires, source):
     return face
 
 
-def _local_xy_face(face, source):
-    """Map a valid world-space face into a stable, piece-local XY frame."""
+def _transform_face(face, matrix, source):
+    """Transform edge curves with FreeCAD and rebuild a face with identity placement."""
+    context = _piece_context(source)
+    transformed_wires = []
+    try:
+        for wire in face.Wires:
+            transformed_edges = []
+            for edge in wire.Edges:
+                curve = edge.Curve.copy()
+                curve.transform(matrix)
+                transformed_edge = Part.Edge(
+                    curve, edge.FirstParameter, edge.LastParameter
+                )
+                if edge.Orientation == "Reversed":
+                    transformed_edge.reverse()
+                transformed_edges.append(transformed_edge)
+            transformed_wires.append(Part.Wire(transformed_edges))
+        result = Part.makeFace(transformed_wires, "Part::FaceMakerBullseye")
+    except Exception as exc:
+        raise PatternGeometryError(
+            f"{context}: could not transform the planar outline into piece-local coordinates ({exc})"
+        ) from exc
+
+    faces = [result] if result.ShapeType == "Face" else list(result.Faces)
+    if len(faces) != 1 or not faces[0].isValid():
+        raise PatternGeometryError(
+            f"{context}: transformed outline did not produce one valid pattern face"
+        )
+    return faces[0]
+
+
+def _local_xy_face_and_placement(face, source):
+    """Return local XY geometry and the placement back onto its source plane."""
     context = _piece_context(source)
     try:
         u_min, u_max, v_min, v_max = face.ParameterRange
@@ -119,14 +150,23 @@ def _local_xy_face(face, source):
         if normal.Length <= _PLANE_TOLERANCE_MM:
             raise ValueError("face has a zero normal")
         normal.normalize()
-        frame = App.Placement(
-            face.CenterOfMass,
-            App.Rotation(normal, App.Vector(0, 0, 1)),
+        if getattr(source, "TypeId", "") == "Sketcher::SketchObject":
+            rotation = source.Placement.Rotation.inverted()
+        else:
+            rotation = App.Rotation(normal, App.Vector(0, 0, 1))
+        center = face.CenterOfMass
+        world_to_frame = App.Placement(
+            -rotation.multVec(center),
+            rotation,
         )
-        result = face.copy()
-        result.transformShape(frame.inverse().toMatrix())
-        bounds = result.BoundBox
-        result.translate(App.Vector(-bounds.XMin, -bounds.YMin, -bounds.ZMin))
+        oriented = _transform_face(face, world_to_frame.toMatrix(), source)
+        bounds = oriented.BoundBox
+        shift_to_origin = App.Placement(
+            App.Vector(-bounds.XMin, -bounds.YMin, -bounds.ZMin), App.Rotation()
+        )
+        to_local = shift_to_origin.multiply(world_to_frame)
+        result = _transform_face(face, to_local.toMatrix(), source)
+        source_placement = to_local.inverse()
     except Exception as exc:
         raise PatternGeometryError(
             f"{context}: could not map the planar outline into piece-local XY ({exc})"
@@ -139,16 +179,16 @@ def _local_xy_face(face, source):
         or abs(result.BoundBox.ZMax) > _PLANE_TOLERANCE_MM
     ):
         raise PatternGeometryError(f"{context}: local pattern is not on XY")
-    return result
+    return result, source_placement
 
 
-def validated_local_pattern_shape(source, subname=None):
-    """Return one validated cut face in millimetre-valued local XY."""
+def _validated_local_pattern(source, subname=None):
+    """Return validated piece-local geometry and its source-plane placement."""
     shape = _source_shape_in_world(source, subname)
     wires = _closed_wires(shape, source)
     _reject_touching_contours(wires, source)
     face = _make_valid_face(wires, source)
-    return _local_xy_face(face, source)
+    return _local_xy_face_and_placement(face, source)
 
 
 class PatternDefinition:
@@ -188,7 +228,13 @@ class PatternDefinition:
         try:
             source, subnames = obj.Source
             subname = subnames[0] if subnames else None
-            obj.Shape = validated_local_pattern_shape(source, subname)
+            shape, placement = _validated_local_pattern(source, subname)
+            # Clear the old object placement before replacing local geometry.
+            # Otherwise a recompute can carry the previous plane transform
+            # into the new shape before applying the refreshed placement.
+            obj.Placement = App.Placement()
+            obj.Shape = shape
+            obj.Placement = placement
             obj.ValidationError = ""
         except PatternGeometryError as exc:
             obj.Shape = Part.Shape()
@@ -225,7 +271,7 @@ class PatternDefinition:
 
 def create_pattern_definition(doc, source, subname=None):
     """Validate first, then add a single undoable definition to ``doc``."""
-    local_shape = validated_local_pattern_shape(source, subname)
+    local_shape, source_placement = _validated_local_pattern(source, subname)
     name = _piece_context(source).strip()
     if not name:
         raise PatternGeometryError("Pattern piece name must not be blank")
@@ -236,6 +282,7 @@ def create_pattern_definition(doc, source, subname=None):
         PatternDefinition(obj, source, piece_name=name, subname=subname)
         obj.ViewObject.Proxy = 0
         obj.Shape = local_shape
+        obj.Placement = source_placement
         obj.ViewObject.ShapeColor = (0.82, 0.62, 0.34)
         obj.ViewObject.LineColor = (0.15, 0.12, 0.08)
         doc.recompute()

@@ -5,7 +5,7 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 ## Open tasks: dependencies and execution order
 
 Offline, **FL9** has reproducible fixtures, but its solver acceptance is blocked. Independently,
-**H0 and H1** passed on Linux FreeCAD 26.3 using a fresh profile; **FV1** is ready at the leather bench.
+**H0** passed on Linux FreeCAD 26.3 using a fresh profile; H1's source-plane placement passed in the FreeCAD console document model, with GUI view verification pending; **FV1** is ready at the leather bench.
 L1-L39, U1-U6 and FL1-FL8 are
 already verified locally. None of the flexible work gates the rigid MVP.
 
@@ -288,7 +288,7 @@ These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fr
 
 ### H1 test oracle: create and persist a pattern definition
 
-**Status: complete on Linux FreeCAD 26.3.** The command, geometry-kernel validation, source recompute, undo, `.FCStd` persistence, and immediate visibility checks passed on the verified host. Ordinary-Python checks cover command wiring only; they do not stand in for kernel or document behavior.
+**Status: original behavior passed on Linux FreeCAD 26.3; source-plane placement passed in the FreeCAD console document model, with GUI view verification pending.** The original command, geometry-kernel validation, source recompute, undo, `.FCStd` persistence, and immediate visibility checks passed on the verified host. Ordinary-Python checks cover command wiring only; they do not stand in for kernel or document behavior.
 
 | Setup | Expected result and independent basis |
 |---|---|
@@ -297,10 +297,11 @@ These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fr
 | Create a planar 40 x 20 mm rectangle with a circular cutout of radius 2 mm centered at `(10,10)`. | The definition has one outer wire and one inner wire; the circle remains an arc/circle kernel edge, and face area is `800 - 4*pi` mm² within `1e-6` mm². |
 | Try an open outline, nonplanar outline, touching contours, and a self-intersecting outline. | Creation is rejected; the reported error identifies the source piece by its name. No incomplete pattern object remains in the document. |
 | Edit the source rectangle width from 40 to 50 mm and recompute; then undo once. Save and reopen the document. | Recompute updates the linked definition to 50 mm, undo restores 40 mm, and reopen restores the source link, metadata, valid local shape and 40 mm width without recreating the source. Editing face, quantity, thickness and mirrored status persists independently. |
+| Create 40 x 20 mm sketches on XY, XZ, and a 37° tilted plane. Create a pattern for each, then change each sketch's placement and recompute. | Each stored face has identity shape placement and local bounds `(0,0)` to `(40,20)` mm at local Z=0. The pattern object's placement maps its face onto the source sketch plane with transformed vertex residual at most `1e-6` mm. A circular cutout remains a circular edge, with pattern face area equal to the source face within `1e-6` mm². |
 
 Use the FreeCAD kernel for planar, wire, face and self-intersection validation. Geometry comparisons use `1e-6` mm and area comparisons use `1e-6` mm²; inspect wire counts, property values, source identity and undo/save outcomes exactly.
 
-**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Host acceptance passed: source sketch edits recomputed the pattern, undo restored the prior width, and save/reopen preserved the pattern and nondefault face, quantity, thickness and mirrored metadata. The 40 x 20 mm rectangle with a radius-2 mm circular cutout produced two wires and area `787.4336293856408` mm². Open, tangent, self-intersecting and nonplanar contours were rejected with piece-specific errors. Selecting a planar face subelement from a box succeeded; the selected 40 x 5 mm side produced one wire and area `200` mm². A 40 x 20 mm sketch on the XZ plane mapped into local XY as expected. After attaching the default Part view provider, the user confirmed the pattern appears and its tree visibility control works immediately.
+**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Original host acceptance passed: source sketch edits recomputed the pattern, undo restored the prior width, and save/reopen preserved the pattern and nondefault face, quantity, thickness and mirrored metadata. The 40 x 20 mm rectangle with a radius-2 mm circular cutout produced two wires and area `787.4336293856408` mm². Open, tangent, self-intersecting and nonplanar contours were rejected with piece-specific errors. Selecting a planar face subelement from a box succeeded; the selected 40 x 5 mm side produced one wire and area `200` mm². FreeCAD 26.3 console document-model checks created XY, XZ, and 37° tilted sketches with local 40 x 20 mm faces at identity shape placement. Recompute after translating each source preserved exact source overlap (maximum distance `8.9e-16` mm). A saved/reopened XZ pattern retained its linked source, two wires, circular edge, exact source area `787.4336293856408` mm², and zero source distance. GUI view verification remains pending because the installed GUI could not initialize its XCB plugin (`xcb-cursor0` unavailable), and the offscreen Qt platform has no OpenGL context. After attaching the default Part view provider, the user confirmed the pattern appears and its tree visibility control works immediately.
 
 ### L1 test oracle
 
