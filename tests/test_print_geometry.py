@@ -54,7 +54,7 @@ class PrintGeometryTests(unittest.TestCase):
                     (bounds.x_min, bounds.y_min, bounds.x_max, bounds.y_max), (-10, 0, 10, 10)
                 )
                 (page,) = build_print_plan((print_piece,), PaperSize.A4).tiles
-                self.assertEqual(page.label, "P1-R1-C1 | Page 2 | Pocket (mirrored) | Cut 2")
+                self.assertEqual(page.label, "P1-R1-C1 | Page 2 | Pocket (mirrored) | Face: grain | Cut 2")
                 mapped_arc = map_tile_geometry(piece, page.tile).outline.segments[0]
                 self.assertIsInstance(mapped_arc, Arc)
                 self.assertCoordinates(mapped_arc.center, (26, 263))
@@ -206,7 +206,7 @@ class PrintGeometryTests(unittest.TestCase):
         plan = build_print_plan(selections, PaperSize.A4)
         self.assertEqual([(page.tile_id, page.piece.piece_id) for page in plan.tiles],
                          [("P1-R1-C1", "B"), ("P2-R1-C1", instances[0].piece_id)])
-        self.assertEqual(plan.tiles[1].label, "P2-R1-C1 | Page 3 | Pocket | Cut 2")
+        self.assertEqual(plan.tiles[1].label, "P2-R1-C1 | Page 3 | Pocket | Face: grain | Cut 2")
         mapped = map_pattern_tiles(plan, (first, second))
         for geometry, expected in zip(mapped, ((31, 268), (21, 268)), strict=True):
             (cutout,) = geometry.cutouts
@@ -219,6 +219,29 @@ class PrintGeometryTests(unittest.TestCase):
             map_pattern_tiles(plan, (first, second, second))
         with self.assertRaisesRegex(ValueError, "Duplicate print selection: 'B'"):
             build_print_plan((selections[0], selections[0]), PaperSize.A4)
+
+    def test_reference_face_and_handedness_label_without_reflecting_geometry(self):
+        a, b, c = (0, 0), (20, 0), (0, 10)
+        outline = Path((Line(a, b), Line(b, c), Line(c, a)))
+        for face, mirrored, name in (
+            ("grain", False, "Pocket"), ("flesh", False, "Pocket"),
+            ("grain", True, "Pocket (mirrored)"), ("flesh", True, "Pocket (mirrored)"),
+        ):
+            with self.subTest(face=face, mirrored=mirrored):
+                piece = PatternPiece(
+                    PatternMetadata("pocket", "Pocket", face, 1, mirrored=mirrored),
+                    outline, alignment_marks=(AlignmentMark("datum", (2, 7)),),
+                )
+                plan = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4)
+                (page,) = plan.tiles
+                self.assertEqual(page.label, f"P1-R1-C1 | Page 2 | {name} | Face: {face} | Cut 1")
+                (geometry,) = map_pattern_tiles(plan, (piece,))
+                (mark,) = geometry.alignment_marks
+                self.assertCoordinates(mark.center, (18, 270))
+                for segment, expected in zip(geometry.outline.segments, ((16, 263), (36, 263), (16, 273)), strict=True):
+                    self.assertCoordinates(segment.start, expected)
+        layout_only = build_print_plan((PrintPiece("Pocket", Rect(0, 0, 20, 10)),), PaperSize.A4)
+        self.assertNotIn("Face:", layout_only.tiles[0].label)
 
     def test_explicit_punches_pair_in_reverse_but_print_in_source_order(self):
         first = StitchRow(

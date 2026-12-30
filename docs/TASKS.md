@@ -151,6 +151,12 @@ All checks are **Local**. Compare world positions within `1e-9` mm. Splitting ge
 
 These are **Local** checks in millimetres. Select Pocket B then Pocket A, both with `(0,0)` to `(20,10)` bounds. Give B a radius-1 cutout centred at `(15,5)` and A a radius-1 cutout centred at `(5,5)`. A has cut quantity 2 and is referenced by three preview instances. Even when the current definitions are supplied in A/B order, the first tile set is `P1-R1-C1` with B's sole cutout at page `(31,268)` and the second is `P2-R1-C1` with A's sole cutout at `(21,268)` and label `Cut 2`. Compare IDs and label exactly and millimetre positions within `1e-9`. If B is missing or ambiguous, report its ID rather than binding A; reject duplicate named selections by ID.
 
+### L26 test oracle: reference face on paper
+
+**Status: complete locally.** [The four face/handedness cases](../tests/test_print_geometry.py) passed in the 86-test local suite. H11 remains open.
+
+This is **Local**. Plan a triangular Pocket with corners `(0,0)`, `(20,0)`, `(0,10)` and a cross at `(2,7)`, for grain/flesh and mirrored/unmirrored independently. Every A4 label identifies its face (`Face: grain` or `Face: flesh`); only the mirrored variants include `Pocket (mirrored)`. The pattern-to-page translation is `(16,263)`, so the cross appears at `(18,270)` and recovers to `(2,7)` in all four cases, and the mapped triangle and cross are identical within `1e-9` mm. Manually entered layout-only records without a known face must not claim one.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

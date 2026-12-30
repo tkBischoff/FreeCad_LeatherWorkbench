@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import math
 
 from .paths import Arc, Line, Point
-from .patterns import PatternPiece
+from .patterns import Face, PatternPiece
 from .tile_layout import Insets, PaperSize, Rect, Tile, TileGrid, layout_tiles, printable_area
 
 
@@ -24,6 +24,7 @@ class PrintPiece:
     quantity: int = 1
     mirrored: bool = False
     piece_id: str | None = None
+    face: Face | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -32,6 +33,8 @@ class PrintPiece:
             raise ValueError(f"{self.name}: print quantity must be a positive integer")
         if self.piece_id is not None and not self.piece_id.strip():
             raise ValueError(f"{self.name}: print piece ID must not be blank")
+        if self.face not in (None, "grain", "flesh"):
+            raise ValueError(f"{self.name}: print face must be grain or flesh when specified")
 
     @classmethod
     def from_pattern(cls, piece: PatternPiece) -> "PrintPiece":
@@ -57,7 +60,7 @@ class PrintPiece:
             bounds = Rect(min(xs), min(ys), max(xs), max(ys))
         except ValueError as error:
             raise ValueError(f"{metadata.name}: {error}") from error
-        return cls(metadata.name, bounds, metadata.quantity, metadata.mirrored, metadata.piece_id)
+        return cls(metadata.name, bounds, metadata.quantity, metadata.mirrored, metadata.piece_id, metadata.face)
 
 
 def _extrema(segment: Line | Arc) -> Iterator[Point]:
@@ -98,9 +101,10 @@ class TilePage:
     @property
     def label(self) -> str:
         handedness = " (mirrored)" if self.piece.mirrored else ""
+        face = f" | Face: {self.piece.face}" if self.piece.face is not None else ""
         return (
             f"{self.tile_id} | Page {self.page_number} | "
-            f"{self.piece.name}{handedness} | Cut {self.piece.quantity}"
+            f"{self.piece.name}{handedness}{face} | Cut {self.piece.quantity}"
         )
 
 
