@@ -184,6 +184,19 @@ All checks are **Local**, in millimetres, with an absolute tolerance of 0.000000
 | Circular cutout centred at `(173,40)` with radius 4 mm; separate clockwise quarter stitch arc centred at `(173,50)` with radius 4 mm, start angle 0 and pitch `pi` | Both arcs retain centre-relative geometry, radius and sweep. Cutout centres reach `(189,233)` and `(21,233)`. The three source punch positions are `(177,50)`, `(173+sqrt(8),50-sqrt(8))`, and `(173,46)`. Both tile views map them by their translations, and subtracting either translation gives the same source points. |
 | Fold from `(170,20)` to `(176,20)` and flesh-side glue boundary starting at `(170,25)` on the same piece, with the piece labeled mirrored | First-tile fold endpoints reach `(186,213)` and `(192,213)` and the glue boundary starts at `(186,218)`. Mark IDs and glue face are preserved. Mirrored metadata does not reflect geometry a second time; the source points and geometry remain unchanged. |
 
+### L13 test oracle
+
+**Status: complete.** The two L13 cases in [test_wallet_workflow.py](../tests/test_wallet_workflow.py) passed locally on Python 3.14 and 3.15. The FreeCAD wallet sample remains V1.
+
+All checks are **Local**. Compare coordinates in millimetres within 0.000000001. The fixture is a `190×60` mm long wallet pocket with two 10 mm lower corner radii and a `200×70` mm backing. The backing's stitch path is offset from the pocket's by `(5,5)`. This is a Python integration fixture, not a FreeCAD sample or a material-fit test.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Pocket stitch path starts at `(2,50)`, goes down 40 mm, rounds a radius-8 corner, traverses 170 mm along the bottom, rounds the second radius-8 corner, then goes up 40 mm | Total length is `250 + 8*pi` mm. Fixed 10 mm pitch gives 28 marks from travel `0` to `270` mm. The first is `(2,50)`, the 23rd is `(190-4*pi,2)`, and the last is `(188,70-8*pi)`. Pair the marked span `0–270` with the backing row: each counterpart is exactly `(5,5)` away in flat coordinates. |
+| Anchor the backing at identity and mate the pocket's flesh face to the grain face of the backing with spacing 1.5 mm | The pocket origin moves to `(5,5,1.5)`. The paired punch marks agree in world XY, with pocket marks 1.5 mm above the backing. Neither instance is disconnected and the join has no residual conflict. |
+| Print pocket then backing on A4 with the L5 defaults | Calibration is page 1. Each piece spans two columns, giving tile IDs `P1-R1-C1`, `P1-R1-C2`, `P2-R1-C1`, and `P2-R1-C2` on pages 2–5. Pocket mark 23 lies in the shared strip: its two page positions are `(206-4*pi,215)` and `(38-4*pi,215)`. |
+| Change only the face spacing to 3 mm | The placed pocket origin becomes `(5,5,3)` and the print plan and all mapped flat geometry remain identical. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
@@ -213,4 +226,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Next in the backlog:** L1–L12 are complete. L13 (wallet-pocket integration fixture) is next. H0 is the first FreeCAD handoff and can proceed independently on the target host. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Next in the backlog:** L1–L13 are complete. H0 is the first FreeCAD handoff and needs the target host. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
