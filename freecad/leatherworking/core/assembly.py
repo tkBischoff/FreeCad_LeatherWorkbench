@@ -48,6 +48,7 @@ class JoinConflict:
     join_id: str
     gaps: tuple[float, ...]
     angular_error: float
+    accepted_path: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -127,10 +128,29 @@ def place_assembly(
             raise ValueError(f"{join.join_id}: reference gap must be finite")
         angle = _rotation_error(fixed.compose(join.moving_to_fixed), moving)
         if max(gaps) > distance_tolerance or angle > angle_tolerance:
-            conflicts.append(JoinConflict(join.join_id, gaps, angle))
+            path = () if join in tree[join.fixed_id] else _tree_path(tree, join.fixed_id, join.moving_id)
+            conflicts.append(JoinConflict(join.join_id, gaps, angle, path))
     return AssemblyPlacement(
         placements, tuple(name for name in instance_ids if name not in placements), tuple(conflicts)
     )
+
+
+def _tree_path(tree: dict[str, list[AssemblyJoin]], start: str, end: str) -> tuple[str, ...]:
+    previous: dict[str, tuple[str, str]] = {}
+    pending = deque([start])
+    while end not in previous:
+        current = pending.popleft()
+        for join in tree[current]:
+            neighbor = join.moving_id if current == join.fixed_id else join.fixed_id
+            if neighbor != start and neighbor not in previous:
+                previous[neighbor] = current, join.join_id
+                pending.append(neighbor)
+    path = []
+    current = end
+    while current != start:
+        current, join_id = previous[current]
+        path.append(join_id)
+    return tuple(reversed(path))
 
 
 def _rotation_error(expected: RigidTransform, actual: RigidTransform) -> float:

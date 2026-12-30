@@ -187,6 +187,12 @@ These are **Local** identity checks. Source `shell` has a flesh-side zone `adhes
 
 These are **Local** checks on supplied areas in mm². For zone area 200 and covered area 185, expect uncovered area 15 mm² and coverage 92.5% within `1e-9`; an allowance of 15 passes and 14 warns. If either measurement is missing, return not evaluated. Zero covered area on a positive zone means 0% coverage, not missing. Reject a nonpositive zone area, negative/excess covered area or invalid allowance instead of inventing an overlap. H8 must measure real geometry.
 
+### L32 test oracle: conflicting assembly loop path
+
+**Status: complete locally.** [The path, branch and rotation checks](../tests/test_assembly.py) passed in the 94-test local suite. H5 remains open.
+
+These are **Local** checks. Accept `AB`, `BC` and branch `BD`; then add `AC` with a 2 mm residual and 1 mm tolerance. The `AC` conflict retains the 2 mm gap and names `AB, BC` in traversal order, not `BD`, and placements equal those computed without `AC`. Traversing the same conflicting closure from C to A reports `BC, AB`. The existing rotation-only closure also reports its accepted path without modifying the angle error.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

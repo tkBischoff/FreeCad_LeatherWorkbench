@@ -63,8 +63,25 @@ class AssemblyTests(unittest.TestCase):
         (conflict,) = result.conflicts
         self.assertEqual(conflict.join_id, "AC")
         self.assertEqual(conflict.gaps, (0, 0))
+        self.assertEqual(conflict.accepted_path, ("AB", "CB"))
         self.assertAlmostEqual(conflict.angular_error, math.pi / 2, delta=1e-9)
         self.assertEqual(result.placements["C"].apply_direction(Z), Z)
+
+    def test_conflicting_closure_names_only_the_accepted_path_in_traversal_order(self):
+        ab, cb, ac = example_joins()
+        bc = AssemblyJoin("BC", "B", "C", translation(5), (((5, 0, 0), ORIGIN),))
+        bd = AssemblyJoin("BD", "B", "D", translation(8), (((8, 0, 0), ORIGIN),))
+        tree = ab, bc, bd
+        forward = replace(ac, moving_to_fixed=translation(17), reference_pairs=(((17, 0, 0), ORIGIN),))
+        backward = AssemblyJoin("CA", "C", "A", translation(-17), (((-17, 0, 0), ORIGIN),))
+        expected = self.place(tree).placements
+        for join, path in ((forward, ("AB", "BC")), (backward, ("BC", "AB"))):
+            with self.subTest(join=join.join_id):
+                result = self.place((*tree, join), tolerance=1)
+                self.assertEqual(result.placements, expected)
+                (conflict,) = result.conflicts
+                self.assertEqual((conflict.join_id, conflict.gaps, conflict.accepted_path),
+                                 (join.join_id, (2,), path))
 
     def test_rejects_ambiguous_or_invalid_input(self):
         ab, _, _ = example_joins()
