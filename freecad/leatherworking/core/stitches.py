@@ -52,12 +52,13 @@ def _stitch_distances(
     if start == limit:
         return
 
+    cutoff = limit if include_limit else math.nextafter(limit, -math.inf)
     previous = start
     for index in count(1):
         distance = start + index * pitch
         if distance <= previous:
             raise ValueError("Stitch pitch is too small to advance along the path")
-        if distance >= limit:
+        if distance >= cutoff:
             # Permit one floating-point step of overshoot at a nominal endpoint.
             if include_limit and math.isfinite(distance) and distance <= math.nextafter(limit, math.inf):
                 yield limit

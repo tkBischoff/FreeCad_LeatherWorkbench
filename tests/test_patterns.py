@@ -132,6 +132,17 @@ class PatternTests(unittest.TestCase):
                 self.assertEqual(len(mapped.punches), len(distances))
                 self.assertEqual(mapped.punches.count((16, 263)), 1)
 
+    def test_decimal_loop_pitch_omits_the_nominal_return_punch(self):
+        square = rectangle(0, 0, 30.75, 30.75)
+        row = StitchRow("loop", square, pitch=4.1, loop_datum=0)
+        self.assertEqual(len(tuple(row.points())), 30)
+        self.assertAlmostEqual(row.closing_gap, 4.1, delta=1e-9)
+        piece = PatternPiece(PatternMetadata("square", "Square", "grain", 1), square, stitch_rows=(row,))
+        (page,) = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4).tiles
+        (mapped,) = map_tile_geometry(piece, page.tile).stitch_rows
+        self.assertEqual(len(mapped.punches), 30)
+        self.assertEqual(mapped.punches.count((16, 242.25)), 1)
+
     def test_loop_can_wrap_a_nonzero_datum(self):
         square = rectangle(0, 0, 10, 10)
         row = StitchRow("loop", square, pitch=6, loop_datum=35)

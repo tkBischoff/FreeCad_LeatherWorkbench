@@ -111,6 +111,8 @@ All checks are **Local**. Compare travel and points within `1e-9` mm and punch c
 | Use the same square with datum 35 and pitch 6. | Distances in travel order are `(35,1,7,13,19,25,31)`, with source points `(0,5)`, `(1,0)`, `(7,0)`, `(10,3)`, `(10,9)`, `(5,10)`, `(0,9)` and a 4 mm closing gap. Pitch 45 puts one mark at the datum with a 40 mm closing gap. |
 | Request loop mode on an open path, use a datum outside `[0,40)`, or combine loop mode with explicit distances or nonzero insets. | Reject with `ValueError`. Without loop mode, the existing fixed-pitch endpoint behavior remains unchanged. Wrap-aware seam pairing is separate; whole-row pairing reports a loop instead of treating wrapped distances as an open span. |
 
+**Local regression oracle:** On a 30.75 mm square with 123 mm perimeter and 4.1 mm pitch, verify exactly 30 row and printed punches (not 31), with the datum appearing once and a closing gap of 4.1 mm within `1e-9` mm. The existing open-row endpoint policy is unchanged.
+
 ### L22 test oracle: point marks versus round cut holes
 
 **Status: complete locally.** [The round-hole print and correspondence check](../tests/test_print_geometry.py) passed in the 80-test local suite. H2 and H9 remain open.
