@@ -3,7 +3,8 @@ import unittest
 
 from freecad.leatherworking.core.flex_bonds import GlueCell
 from freecad.leatherworking.core.flex_contact import (
-    ContactPanel, ContactSettings, _ipc, _pairs, _Skin, inspect_shell_contact, is_shell_contact_step_clear,
+    ContactPanel, ContactSettings, _ipc, _pairs, _refine_punch_skin, _Skin,
+    inspect_shell_contact, is_shell_contact_step_clear,
 )
 from freecad.leatherworking.core.flex_equilibrium import ShellPanel, solve_shell_equilibrium
 from freecad.leatherworking.core.flex_material import EstimatedMaterial
@@ -31,6 +32,21 @@ class ContactSettingsTests(unittest.TestCase):
     def test_invalid_activation_does_not_load_optional_backend(self):
         with self.assertRaisesRegex(ValueError, "activation"):
             ContactSettings(activation_mm=0)
+
+    def test_refined_corners_share_the_split_edge_and_preserve_area(self):
+        a, b, c, d = (0, 0), (4, 0), (4, 4), (0, 4)
+        first, second = _refine_punch_skin(((a, b, c), (a, c, d)), ((((a, a),), 2),))
+
+        def diagonal_edges(children):
+            return {frozenset((p, q)) for t in children for p, q in zip(t, (*t[1:], t[0]), strict=True)
+                    if p[0] == p[1] and q[0] == q[1]}
+
+        self.assertEqual(diagonal_edges(first), diagonal_edges(second))
+        p, = set().union(*diagonal_edges(first)) - {a, c}
+        self.assertAlmostEqual(p[0], 2**0.5, delta=1e-12)
+        areas = ((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+                 for p, q, r in (*first, *second))
+        self.assertAlmostEqual(sum(areas) / 2, 16, delta=1e-12)
 
 
 class RealIPCContactTests(unittest.TestCase):
@@ -136,6 +152,31 @@ class RealIPCContactTests(unittest.TestCase):
         q = p.copy()
         q[-3:, 2] = -2
         self.assertFalse(joined.continuous(p, q))
+
+    def test_refined_punch_keeps_off_collar_crossing_protected(self):
+        ipc, np = _ipc()
+        punch = (0, 0)
+        left = (punch, (0, 4), (-4, 0))
+        right = (punch, (4, 0), (0, 4))
+        # Pose the right skin with its second edge pointing down so the flats meet only at the punch.
+        remote = ((-1.6, -1.6), (-2.1, -1.6), (-1.6, -2.1))
+        a = _refine_punch_skin((left, remote), ((((punch, punch),), 2),))
+        b = _refine_punch_skin((right, remote), ((((punch, punch),), 2),))
+        self.assertEqual(a[1], (remote,))
+        self.assertEqual(b[1], (remote,))
+        skins = (_Skin("a", 1, (*a[0], remote)), _Skin("b", 1, (*b[0], remote)))
+        p = np.array([(*xy, 0) for t in skins[0].triangles for xy in t]
+                     + [(x, -y, 0) for t in b[0] for x, y in t]
+                     + [(*xy, 2) for xy in remote], dtype=float)
+        seam = (0, 1, (((punch, punch), (punch, punch)),))
+        joined = next(pair for pair in _pairs(ipc, np, skins, ContactSettings(), (seam,)) if pair.names == ("a", "b"))
+        self.assertEqual(joined.diagnose(p, inspect_intersections=True).penetration_mm, 0)
+        self.assertTrue(joined.continuous(p, p))
+        q = p.copy()
+        q[-3:, 2] = -2
+        self.assertFalse(joined.continuous(p, q))
+        unjoined = next(pair for pair in _pairs(ipc, np, skins, ContactSettings()) if pair.names == ("a", "b"))
+        self.assertAlmostEqual(unjoined.diagnose(p, inspect_intersections=True).penetration_mm, 1, delta=1e-8)
 
     def test_join_exemptions_do_not_mask_remote_faces(self):
         ipc, np = _ipc()

@@ -57,3 +57,48 @@ class RealSectionTests(unittest.TestCase):
             self.assertAlmostEqual(chord, 200, delta=1e-9)
             self.assertAlmostEqual(back_depth[1], -4, delta=1e-9)
             self.assertAlmostEqual(front_depth[1], 5, delta=1e-9)
+
+    def test_bag_base_punches_do_not_require_collision_clearance(self):
+        try:
+            import ipctk
+            import ngsolve as ng
+            from netgen import meshing
+            import numpy as np
+            import scipy
+        except ModuleNotFoundError as error:
+            if error.name not in ("ipctk", "ngsolve", "netgen", "scipy"):
+                raise
+            self.skipTest(f"Optional FL9 contact trial requires {error.name}")
+
+        from freecad.leatherworking.core.flex_contact import ContactSettings, _ShellContact
+        from freecad.leatherworking.core.flex_stitches import _bind_seams
+
+        for refined in (False, True):
+            fixture = make_fixture("bag", refined=refined)
+            shells = fixture.shells
+            seams = _bind_seams(fixture.seams, tuple(s.panel for s in shells), tuple(s.thickness_mm for s in shells))
+            systems = tuple(_PanelSystem(ng, meshing, shell, _layout(shell, False, i == 0),
+                                         (0, 0, 0), ng.Parameter(0)) for i, shell in enumerate(shells))
+            ends = np.cumsum([s.space.ndof + len(s.multipliers) for s in systems])
+            contact = _ShellContact(ng, systems, (0, *ends[:-1]), ends[-1], ContactSettings(), seams, (), ())
+            original = contact.positions()
+            for seam in seams:
+                name = seam.preview.proposal.seam_id
+                if not name.endswith("-base"):
+                    continue
+                names = tuple(shells[i].panel.instance.instance_id for i in seam.sides)
+                pair = next(pair for pair, _ in contact.pairs if pair.names == names)
+                rest, split = pair.mesh.rest_positions[:, :2], pair.first_count
+                for n, (a, b) in enumerate(seam.pairs, 1):
+                    with self.subTest(refined=refined, seam=name, punch=n):
+                        left = set(np.flatnonzero(np.max(np.abs(rest[:split] - a.rest_point), axis=1) < 1e-8))
+                        right = set(split + np.flatnonzero(np.max(np.abs(rest[split:] - b.rest_point),
+                                                                  axis=1) < 1e-8))
+                        self.assertTrue(left and right)
+                        p = original[pair.indices]
+                        p[split:] += p[min(left)] - p[min(right)]
+                        candidates = ipctk.Candidates()
+                        candidates.build(pair.mesh, p, pair.minimum / 2)
+                        for candidate in (*candidates.fv_candidates, *candidates.ee_candidates):
+                            ids = set(candidate.vertex_ids(pair.mesh.edges, pair.mesh.faces))
+                            self.assertFalse(ids & left and ids & right)

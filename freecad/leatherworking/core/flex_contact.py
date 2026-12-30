@@ -298,6 +298,54 @@ _CORNERS = ((1, 0, 0), (0, 1, 0), (0, 0, 1), (0.5, 0.5, 0), (0, 0.5, 0.5), (0.5,
 _SPLIT = ((0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5))
 
 
+def _split_punch_corners(triangle, radii):
+    if not any(point in radii for point in triangle):
+        return (triangle,)
+
+    def cut(a, b):
+        length = math.dist(a, b)
+        fraction = min(radii[a] / length, 0.5 if b in radii else 1.0)
+        if fraction == 1:
+            return b
+        # Use the same interpolation order on both sides of any shared edge.
+        if b < a:
+            a, b, fraction = b, a, 1 - fraction
+        return tuple(x + fraction * (y - x) for x, y in zip(a, b, strict=True))
+
+    corners, remainder = [], []
+    for i, point in enumerate(triangle):
+        if point not in radii:
+            remainder.append(point)
+            continue
+        before, after = cut(point, triangle[i - 1]), cut(point, triangle[(i + 1) % 3])
+        corners.append((before, point, after))
+        remainder.extend((before, after))
+    vertices = tuple(dict.fromkeys(remainder))
+    # Clipping the corners leaves a convex polygon in the original winding.
+    for a, b, c in ((vertices[0], a, b) for a, b in zip(vertices[1:], vertices[2:])):
+        if (b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]):
+            corners.append((a, b, c))
+    return tuple(corners)
+
+
+def _refine_punch_skin(triangles, collars):
+    incident = defaultdict(list)
+    for triangle in triangles:
+        for point in triangle:
+            incident[point].append(triangle)
+    radii = {}
+    for segments, radius in collars:
+        at_point = defaultdict(list)
+        for a, b in segments:
+            at_point[a].append((a, b))
+            if a != b:
+                at_point[b].append((a, b))
+        for point, local in at_point.items():
+            if any(not any(_in_collar(t, a, b, radius) for a, b in local) for t in incident[point]):
+                radii[point] = min(radii.get(point, radius), radius)
+    return tuple(_split_punch_corners(t, radii) for t in triangles)
+
+
 class _ShellContact:
     def __init__(self, ng, systems, offsets, size, settings, seams, patches, registered):
         from scipy.sparse import coo_matrix
@@ -307,29 +355,53 @@ class _ShellContact:
         ipc, np = _ipc()
         self.np, self.ipc = np, ipc
         self.systems = systems
+        thicknesses = []
+        for system in systems:
+            shell = system.shell
+            thickness = shell.thickness_mm
+            if thickness is None or not 0 < thickness < math.inf:
+                raise ValueError(f"{shell.panel.instance.instance_id}: contact thickness must be finite and positive in mm")
+            thicknesses.append(thickness)
+        stitches = tuple((*seam.sides, _stitch_exclusions(seam)) for seam in seams)
+        collars = defaultdict(list)
+        for seam, (a, b, segments) in zip(seams, stitches, strict=True):
+            if seam.preview.proposal.join_type != "edge":
+                continue
+            for side, index in enumerate((a, b)):
+                collars[index].append((tuple((p[side], q[side]) for p, q in segments),
+                                       thicknesses[a] + thicknesses[b]))
         skins, positions, indices, rows, data = [], [], [], [], []
-        for system, start in zip(systems, offsets, strict=True):
+        for index, (system, start) in enumerate(zip(systems, offsets, strict=True)):
             shell = system.shell
             panel = shell.panel
-            name, thickness = panel.instance.instance_id, shell.thickness_mm
-            if thickness is None or not 0 < thickness < math.inf:
-                raise ValueError(f"{name}: contact thickness must be finite and positive in mm")
-            triangles = []
+            name, thickness = panel.instance.instance_id, thicknesses[index]
+            elements, base_triangles = [], []
             for triangle in panel.mesh.triangles:
                 vertices = tuple(panel.mesh.vertices[i] for i in triangle)
-                samples = []
-                for weights in _CORNERS:
-                    xy = tuple(sum(w * point[axis] for w, point in zip(weights, vertices, strict=True))
-                               for axis in (0, 1))
-                    sample = _ShellPoint(ng, system, BoundLandmark(panel, name, xy, triangle, weights), 0)
-                    position, derivative, _ = sample.evaluate()
-                    dofs = sample.dofs.ravel()
-                    base = position - derivative @ system.values[dofs]
-                    samples.append((xy, base, derivative, dofs + start))
+                corners = tuple(tuple(sum(w * point[axis] for w, point in zip(weights, vertices, strict=True))
+                                      for axis in (0, 1)) for weights in _CORNERS)
                 for sub in _SPLIT:
-                    triangles.append(tuple(samples[i][0] for i in sub))
-                    for i in sub:
-                        _, position, derivative, dofs = samples[i]
+                    elements.append((triangle, vertices))
+                    base_triangles.append(tuple(corners[i] for i in sub))
+            triangles = []
+            samples = {}
+            for (triangle, vertices), children in zip(
+                elements, _refine_punch_skin(base_triangles, collars[index]), strict=True,
+            ):
+                for child in children:
+                    triangles.append(child)
+                    for xy in child:
+                        key = triangle, xy
+                        if key not in samples:
+                            coordinates = _cell_coordinates((xy,), vertices)
+                            if coordinates is None:
+                                raise ValueError(f"{name}: contact sample {xy} lies outside its shell element")
+                            weights, = coordinates
+                            sample = _ShellPoint(ng, system, BoundLandmark(panel, name, xy, triangle, weights), 0)
+                            position, derivative, _ = sample.evaluate()
+                            dofs = sample.dofs.ravel()
+                            samples[key] = position - derivative @ system.values[dofs], derivative, dofs + start
+                        position, derivative, dofs = samples[key]
                         row = 3 * len(positions)
                         rows.extend(np.repeat(np.arange(row, row + 3), len(dofs)))
                         indices.extend(np.tile(dofs, 3))
@@ -340,7 +412,6 @@ class _ShellContact:
         # The zero-offset skin is affine in the shell DOFs; pull forces and Hessians back by this same map.
         self.motion = coo_matrix((data, (rows, indices)), shape=(3 * len(positions), size)).tocsc()
         self.motion.eliminate_zeros()
-        stitches = tuple((*seam.sides, _stitch_exclusions(seam)) for seam in seams)
         bonds = tuple((*patch.sides, bond.cells) for patch, bond in zip(patches, registered, strict=True))
         pairs = _pairs(ipc, np, skins, settings, stitches, bonds)
         self.pairs = tuple((pair, self.motion[(pair.indices[:, None] * 3 + np.arange(3)).ravel(), :])

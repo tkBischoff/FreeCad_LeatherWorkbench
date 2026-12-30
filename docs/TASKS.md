@@ -860,7 +860,10 @@ for overlap stitches the same collar
 around corresponding punches, and for glue triangles wholly in registered
 cells and near one another in the same registered rest coordinates. Do
 not suppress a partially covered triangle or exclude an entire joined
-panel pair. A seam/bond fixture with a remote closing/crossing triangle
+panel pair. Split the collision skin locally at existing edge-punch
+vertices when their incident faces straddle the collar. Sample the new
+vertices on the original shell element; do not refine the shell itself or
+increase the collar. A seam/bond fixture with a remote closing/crossing triangle
 must still report the collision. If a collar or patch cannot be resolved
 by the skin, refine it or report an infeasible start; do not broaden the
 mask. Contact acts on the piecewise-linear skin, not on unsampled
@@ -1053,7 +1056,7 @@ corrections the refined positive sleeve reached `0.0930 mm` but still
 failed equilibrium (`30.6 N` and `92.1 N mm`). No last iterate in the
 13-case run had sampled penetration or changed flat geometry.
 
-**Remaining bag blocker:** For both documented collision skins,
+**Bag blocker before FL9-R3:** For both documented collision skins,
 translate the bottom diagnostically so the first `back-base` punch
 coincides with its wall counterpart. In IPC's broad-phase candidates
 for this panel pair, four unmasked point/face pairs and eight unmasked
@@ -1063,6 +1066,37 @@ primitives cannot maintain 1 mm clearance when the stitch gaps vanish.
 Resolve the original join collars on the collision skin itself; do not
 mask whole coarse faces outside the collars or modify the flat pattern.
 An increased iteration budget alone cannot solve this conflict.
+
+**FL9-R3 oracle (local; real IPC and NGSolve):** At every bottom punch
+of each FL9 bag mesh, translate just the matching collision surface
+diagnostically until the two exact punch vertices coincide. No allowed
+point/face or edge/edge primitive may contain both matched vertices.
+This tests the specific contradiction, not whether that translated bag
+as a whole is a feasible state. On two flat 1 mm test skins meeting at
+one punch and extending in opposite directions, a stationary joined
+punch must pass CCD, while coincident unjoined punches must report
+penetration. Sweep a triangle just outside the original 2 mm collar
+through its counterpart and require CCD to reject it. Check that the
+subdivision is conforming and confined to the punch neighborhoods,
+without changing the shell triangles or flat geometry. Rerun the
+contact regressions and full FL9 acceptance with its existing limits.
+
+**FL9-R3 result (acceptance still open):** The punch witness failed at all
+12 bottom punches before the change and passed at all 12 afterwards.
+The opposed-panel test admitted the intended punch and rejected the
+off-collar sweep. The shared-edge test verified a conforming split with
+unchanged area. The coarse/refined bottom skins grew from 16/64 to 32/80
+triangles; both wall skins were unchanged. On the local pinned backend,
+skin construction took about 0.54/2.41 s instead of 0.53/2.32 s (one run
+per mesh). The ordinary suite ran 142 tests with ten optional skips and
+all 29 targeted tests passed with the pinned backends.
+
+The full acceptance command still exited 1: none of the 13 solves met
+equilibrium within the original budget. Largest bag seam gaps ranged
+from `25.61` to `31.14 mm`; eliminating the contradictory punch
+primitives did not resolve solver convergence. No last iterate had
+sampled penetration, and all flat snapshots matched exactly. Keep FL9
+open; do not use these iterates as shape predictions.
 
 **FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
 keeps the validated U3 order, binds on each rest mesh, and samples the actual
