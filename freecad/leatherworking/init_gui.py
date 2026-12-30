@@ -3,7 +3,7 @@ from pathlib import Path
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from .commands import InstallationStatusCommand
+from .commands import CreatePatternCommand, InstallationStatusCommand
 
 
 class LeatherworkingWorkbench(Gui.Workbench):
@@ -15,8 +15,10 @@ class LeatherworkingWorkbench(Gui.Workbench):
 
     def Initialize(self):
         command = "Leatherworking_InstallationStatus"
+        create_pattern = "Leatherworking_CreatePattern"
         Gui.addCommand(command, InstallationStatusCommand())
-        self.appendMenu(self.MenuText, [command])
+        Gui.addCommand(create_pattern, CreatePatternCommand())
+        self.appendMenu(self.MenuText, [create_pattern, command])
 
 
 Gui.addWorkbench(LeatherworkingWorkbench())

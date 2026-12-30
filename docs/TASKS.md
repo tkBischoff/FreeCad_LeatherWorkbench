@@ -280,11 +280,27 @@ These are **Local** checks on a 40 mm square punched every 5 mm. From 35 to 10 m
 
 ### H0 test oracle: real FreeCAD loader smoke test
 
-**Status: complete on Linux FreeCAD 26.3.** In a fresh profile, the workbench appeared in the selector, the Installation status action printed `Leatherworking scaffold loaded. Pattern tools are not implemented yet.` in Report view, and switching away and back worked without reported duplication or loader errors. The Qt API checks all returned `True`: `QPdfWriter`, `QPageSize`, `QPageLayout`, `QPdfWriter.setPageSize`, `QPdfWriter.setPageLayout`, and `QPdfWriter.newPage`.
+**Status: complete on Linux FreeCAD 26.3.** In a fresh profile, the workbench appeared in the selector, the Installation status action printed `Leatherworking scaffold loaded. Pattern tools are not implemented yet.` in Report view, and switching away and back worked without reported duplication or loader errors. H1 later updated the status text to reflect that pattern creation is now available. The Qt API checks all returned `True`: `QPdfWriter`, `QPageSize`, `QPageLayout`, `QPdfWriter.setPageSize`, `QPdfWriter.setPageLayout`, and `QPdfWriter.newPage`.
 
-These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fresh temporary user profile and the normal `Mod` discovery path (no forced add-on imports). Start the GUI with no open document; the Leatherworking workbench appears once with its icon. Activate it, check the Leatherworking menu and Installation status action, and run the action. The Report view contains `Leatherworking scaffold loaded. Pattern tools are not implemented yet.` Switch away and back and verify the menu/action occurs once and no loader error appears. Record the FreeCAD build, embedded Python, Qt and binding versions. Verify that the shipped Qt binding exposes `QPdfWriter.setPageSize`, `QPdfWriter.setPageLayout`, `QPdfWriter.newPage`, and the page-size/layout classes; this is an API availability check, not PDF correctness or H9/V3 acceptance.
+These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fresh temporary user profile and the normal `Mod` discovery path (no forced add-on imports). Start the GUI with no open document; the Leatherworking workbench appears once with its icon. Activate it, check the Leatherworking menu and Installation status action, and run the action. The Report view contains `Leatherworking workbench loaded. Pattern creation is available; other tools remain in development.` Switch away and back and verify the menu/action occurs once and no loader error appears. Record the FreeCAD build, embedded Python, Qt and binding versions. Verify that the shipped Qt binding exposes `QPdfWriter.setPageSize`, `QPdfWriter.setPageLayout`, `QPdfWriter.newPage`, and the page-size/layout classes; this is an API availability check, not PDF correctness or H9/V3 acceptance.
 
 **Linux host evidence:** FreeCAD version output was `['26', '3', '0', '49480 (Git)', 'Unknown', '2026/12/03 15:07:02', 'makepkg', 'bdfd04f951df2520c80ef7229a83e37b1d89d4a2']`; OS was `Linux-7.4.0-6-cachyos-x86_64-with-glibc2.44`; embedded Python was `3.14.10 (main, Dec 8 2026, 12:11:07) [GCC 16.2.1 20261122]`; Qt and PySide were both `6.12.1`. The console confirmed all listed PDF API names and classes were present. This confirms API availability only, not PDF correctness.
+
+### H1 test oracle: create and persist a pattern definition
+
+**Status: open.** Use the verified Linux FreeCAD 26.3 host for geometry-kernel, command, recompute, undo, and document-persistence acceptance. Ordinary-Python checks cover command wiring only; they do not stand in for kernel or `.FCStd` behavior.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Create a 40 x 20 mm rectangular sketch on a translated and rotated plane, select it, and run **Create Pattern**. | The created definition links the original sketch, has a valid face at local Z=0, and has local XY bounds `(0,0)` to `(40,20)` mm within `1e-6` mm. Default metadata is a nonempty piece ID/name, grain face, quantity 1, positive thickness in mm, and unmirrored handedness. |
+| Select one planar face from a source object that also has other faces. | The definition stores a link to that exact face subelement and builds its local outline from that face only. |
+| Create a planar 40 x 20 mm rectangle with a circular cutout of radius 2 mm centered at `(10,10)`. | The definition has one outer wire and one inner wire; the circle remains an arc/circle kernel edge, and face area is `800 - 4*pi` mm² within `1e-6` mm². |
+| Try an open outline, nonplanar outline, touching contours, and a self-intersecting outline. | Creation is rejected; the reported error identifies the source piece by its name. No incomplete pattern object remains in the document. |
+| Edit the source rectangle width from 40 to 50 mm and recompute; then undo once. Save and reopen the document. | Recompute updates the linked definition to 50 mm, undo restores 40 mm, and reopen restores the source link, metadata, valid local shape and 40 mm width without recreating the source. Editing face, quantity, thickness and mirrored status persists independently. |
+
+Use the FreeCAD kernel for planar, wire, face and self-intersection validation. Geometry comparisons use `1e-6` mm and area comparisons use `1e-6` mm²; inspect wire counts, property values, source identity and undo/save outcomes exactly.
+
+**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). FreeCAD geometry, undo and `.FCStd` acceptance remain open for the host session.
 
 ### L1 test oracle
 

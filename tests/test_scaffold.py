@@ -18,13 +18,14 @@ class ScaffoldTests(unittest.TestCase):
                 sys.executable,
                 "-B",
                 "-c",
-                (
-                    "import sys; "
-                    "sys.modules.update(dict.fromkeys("
-                    "('FreeCAD', 'FreeCADGui', 'Part', 'Sketcher', "
-                    "'PySide', 'PySide2', 'PySide6'))); "
-                    "import freecad.leatherworking.core"
-                ),
+                f"import sys, types; "
+                f"sys.modules.update(dict.fromkeys("
+                f"('FreeCAD', 'FreeCADGui', 'Part', 'Sketcher', "
+                f"'PySide', 'PySide2', 'PySide6'))); "
+                f"namespace = types.ModuleType('freecad'); "
+                f"namespace.__path__ = [{str(ROOT / 'freecad')!r}]; "
+                f"sys.modules['freecad'] = namespace; "
+                f"import freecad.leatherworking.core",
             ],
             cwd=ROOT,
             check=True,
@@ -43,6 +44,18 @@ class ScaffoldTests(unittest.TestCase):
         commands = {}
         menus = {}
         messages = []
+        selected = []
+        chosen = []
+        created = object()
+        source = object()
+        pattern_module = ModuleType("freecad.leatherworking.pattern_feature")
+        factory_calls = []
+
+        def create_definition(doc, pattern_source, subname=None):
+            factory_calls.append((doc, pattern_source, subname))
+            return created
+
+        pattern_module.create_pattern_definition = create_definition
 
         class Workbench:
             def appendMenu(self, title, command_ids):
@@ -51,20 +64,52 @@ class ScaffoldTests(unittest.TestCase):
         app = ModuleType("FreeCAD")
         app.Qt = SimpleNamespace(translate=lambda context, text: text)
         app.Console = SimpleNamespace(PrintMessage=messages.append)
+        app.Console.PrintError = messages.append
+        app.ActiveDocument = None
         gui = ModuleType("FreeCADGui")
         gui.Workbench = Workbench
         gui.addWorkbench = workbenches.append
         gui.addCommand = commands.__setitem__
+        gui.Selection = SimpleNamespace(
+            getSelectionEx=lambda: selected,
+            clearSelection=selected.clear,
+            addSelection=chosen.append,
+        )
 
-        with patch.dict(sys.modules, {"FreeCAD": app, "FreeCADGui": gui}):
+        with patch.dict(
+            sys.modules,
+            {
+                "FreeCAD": app,
+                "FreeCADGui": gui,
+                "freecad.leatherworking.pattern_feature": pattern_module,
+            },
+        ):
             importlib.import_module("freecad.leatherworking.init_gui")
             (workbench,) = workbenches
             self.assertEqual(type(workbench).__name__, classname)
             self.assertEqual(Path(workbench.Icon), icon)
             self.assertTrue(icon.is_file())
             workbench.Initialize()
-            (command_id,) = menus["Leatherworking"]
+            create_id, command_id = menus["Leatherworking"]
+            create_command = commands[create_id]
+            self.assertEqual(create_command.GetResources()["MenuText"], "Create Pattern")
+            self.assertFalse(create_command.IsActive())
+            app.ActiveDocument = object()
+            self.assertFalse(create_command.IsActive())
+            selected.append(SimpleNamespace(Object=source, SubElementNames=[]))
+            self.assertTrue(create_command.IsActive())
+            create_command.Activated()
+            self.assertEqual(factory_calls, [(app.ActiveDocument, source, None)])
+            self.assertEqual(chosen, [created])
+            selected.append(
+                SimpleNamespace(Object=source, SubElementNames=["Face2"])
+            )
+            create_command.Activated()
+            self.assertEqual(
+                factory_calls[-1], (app.ActiveDocument, source, "Face2")
+            )
+
             command = commands[command_id]
             self.assertEqual(command.GetResources()["MenuText"], "Installation status")
             command.Activated()
-            self.assertIn("scaffold loaded", "".join(messages))
+            self.assertIn("workbench loaded", "".join(messages))
