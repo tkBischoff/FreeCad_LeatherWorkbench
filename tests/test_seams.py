@@ -2,7 +2,7 @@ import math
 import unittest
 
 from freecad.leatherworking.core.paths import Line, Path
-from freecad.leatherworking.core.stitches import SeamSpan, pair_seam_stitches
+from freecad.leatherworking.core.stitches import SeamSpan, feasible_stitch_counts, pair_seam_stitches
 
 
 def horizontal_span(name, y, start, end):
@@ -10,6 +10,27 @@ def horizontal_span(name, y, start, end):
 
 
 class SeamTests(unittest.TestCase):
+    def test_feasible_counts_include_both_pitch_limits_and_no_rounded_solution(self):
+        path = Path((Line((0, 0), (25, 0)),))
+        first = SeamSpan("first", path, 0, 24)
+        second = SeamSpan("second", path, 25, 1)
+        options = tuple(feasible_stitch_counts(first, second, min_pitch=3, max_pitch=4, tolerance=0))
+        self.assertEqual(tuple(option.count for option in options), (7, 8, 9))
+        for option, expected in zip(options, (4, 24 / 7, 3), strict=True):
+            self.assertAlmostEqual(option.first_pitch, expected, delta=1e-9)
+            self.assertAlmostEqual(option.second_pitch, expected, delta=1e-9)
+        self.assertEqual(tuple(
+            feasible_stitch_counts(first, second, min_pitch=3.6, max_pitch=3.8, tolerance=0)
+        ), ())
+        partner = SeamSpan("second", path, 25, 0)
+        options = tuple(feasible_stitch_counts(first, partner, min_pitch=3, max_pitch=4, tolerance=1))
+        self.assertEqual(tuple(option.count for option in options), (8, 9))
+        for option, expected_a, expected_b in zip(options, (24 / 7, 3), (25 / 7, 25 / 8), strict=True):
+            self.assertAlmostEqual(option.first_pitch, expected_a, delta=1e-9)
+            self.assertAlmostEqual(option.second_pitch, expected_b, delta=1e-9)
+        with self.assertRaisesRegex(ValueError, "first.*24 mm.*second.*25 mm"):
+            feasible_stitch_counts(first, partner, min_pitch=3, max_pitch=4, tolerance=0.5)
+
     def assertPairs(self, actual, first_x, second_x):
         expected = tuple(zip(((x, 0) for x in first_x), ((x, 5) for x in second_x)))
         self.assertEqual(len(actual), len(expected))

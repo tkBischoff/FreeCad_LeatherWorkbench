@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from itertools import count
 import math
 
@@ -87,6 +88,39 @@ class SeamSpan:
         return abs(self.end - self.start)
 
 
+@dataclass(frozen=True)
+class StitchCountOption:
+    count: int
+    first_pitch: float
+    second_pitch: float
+
+
+def feasible_stitch_counts(
+    first: SeamSpan, second: SeamSpan, *, min_pitch: float, max_pitch: float, tolerance: float,
+) -> Iterator[StitchCountOption]:
+    """List ascending shared counts with both pitches in the inclusive mm interval."""
+    _validate_seam_lengths(first, second, tolerance)
+    if not (0 < min_pitch <= max_pitch < math.inf):
+        raise ValueError("Pitch range must be finite, positive and ordered")
+    a, b = Fraction(first.length), Fraction(second.length)
+    min_gaps = max(1, math.ceil(max(a, b) / Fraction(max_pitch)))
+    max_gaps = math.floor(min(a, b) / Fraction(min_pitch))
+    return (
+        StitchCountOption(gaps + 1, float(a / gaps), float(b / gaps))
+        for gaps in range(min_gaps, max_gaps + 1)
+    )
+
+
+def _validate_seam_lengths(first: SeamSpan, second: SeamSpan, tolerance: float) -> None:
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Seam tolerance must be finite and nonnegative")
+    if abs(first.length - second.length) > tolerance:
+        raise ValueError(
+            f"Seam span lengths differ by more than {tolerance:g} mm: "
+            f"{first.name} ({first.length:g} mm), {second.name} ({second.length:g} mm)"
+        )
+
+
 def pair_seam_stitches(
     first: SeamSpan,
     second: SeamSpan,
@@ -107,13 +141,7 @@ def pair_seam_stitches(
     """
     if type(stitch_count) is not int or stitch_count < 2:
         raise ValueError("Seam stitch count must be an integer of at least two")
-    if not math.isfinite(tolerance) or tolerance < 0:
-        raise ValueError("Seam tolerance must be finite and nonnegative")
-    if abs(first.length - second.length) > tolerance:
-        raise ValueError(
-            f"Seam span lengths differ by more than {tolerance:g} mm: "
-            f"{first.name} ({first.length:g} mm), {second.name} ({second.length:g} mm)"
-        )
+    _validate_seam_lengths(first, second, tolerance)
 
     first_positions = _seam_positions(first, stitch_count, tolerance, first_manual)
     second_positions = _seam_positions(second, stitch_count, tolerance, second_manual)

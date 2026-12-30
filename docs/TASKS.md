@@ -205,6 +205,12 @@ These are **Local** checks. At 0.5 mm tolerance, inspect paired points offset al
 
 These are **Local** checks, with `1e-9` mm coordinate tolerance. Use a flat `8×40` mm strip: front `y=0..10`, base `y=10..30`, back `y=30..40`. Hinges run along `+X` at 10 and 30 mm; fold the front by `-pi/2` and back by `+pi/2`. The marked tips `(8,0)` and `(8,40)` reach `(8,10,10)` and `(8,30,10)`. Place a separate side panel with its local Y pointing up from the base's front edge; its 10 mm high seam at the front aligns with the folded front punches at X `0,4,8`. Dropping only the side 2 mm gives a 2 mm gap at the wall-tip pair. Unfolding only the front returns its tip to `(8,0,0)` without changing the back, the 40 mm cut length, or A4 strip punch positions `(16,233)`, `(20,233)`, `(24,233)`. The real region split and sample remain H6/V2.
 
+### L35 test oracle: feasible stitch count advice
+
+**Status: complete locally.** [The count and pitch-range checks](../tests/test_seams.py) passed in the 97-test local suite. H3 remains open.
+
+These are **Local**. Two 24 mm spans allow gaps of `24/6`, `24/7`, `24/8` mm in the inclusive 3–4 mm interval, so the only counts are 7, 8 and 9. The 3.6–3.8 mm interval gives no count. With 24 and 25 mm spans and a 1 mm length tolerance, both sides meet 3–4 mm only at counts 8 and 9; verify each actual pitch within `1e-9` mm and verify that the same spans reject at 0.5 mm tolerance. Recommending counts never changes either source span or any marks.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
