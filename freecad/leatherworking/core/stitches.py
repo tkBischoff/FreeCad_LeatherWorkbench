@@ -35,7 +35,18 @@ def pitch_distances(
     return _stitch_distances(start_inset, limit, pitch)
 
 
-def _stitch_distances(start: float, limit: float, pitch: float) -> Iterator[float]:
+def loop_pitch_travel(path: Path, *, pitch: float) -> Iterator[float]:
+    """Return travel from a closed row's datum, excluding the return trip endpoint."""
+    if not path.is_closed:
+        raise ValueError("Loop stitches require a closed path")
+    if not math.isfinite(pitch) or pitch <= 0:
+        raise ValueError("Stitch pitch must be finite and positive")
+    return _stitch_distances(0, path.length, pitch, include_limit=False)
+
+
+def _stitch_distances(
+    start: float, limit: float, pitch: float, *, include_limit: bool = True,
+) -> Iterator[float]:
     yield start
     if start == limit:
         return
@@ -47,7 +58,7 @@ def _stitch_distances(start: float, limit: float, pitch: float) -> Iterator[floa
             raise ValueError("Stitch pitch is too small to advance along the path")
         if distance >= limit:
             # Permit one floating-point step of overshoot at a nominal endpoint.
-            if math.isfinite(distance) and distance <= math.nextafter(limit, math.inf):
+            if include_limit and math.isfinite(distance) and distance <= math.nextafter(limit, math.inf):
                 yield limit
             return
         yield distance

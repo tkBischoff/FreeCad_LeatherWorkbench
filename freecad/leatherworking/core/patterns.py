@@ -6,7 +6,7 @@ import math
 from typing import Literal
 
 from .paths import Line, Path, Point
-from .stitches import SeamSpan, pair_seam_stitches, pitch_distances
+from .stitches import SeamSpan, loop_pitch_travel, pair_seam_stitches, pitch_distances
 
 
 Face = Literal["grain", "flesh"]
@@ -51,7 +51,10 @@ class PatternMetadata:
 
 @dataclass(frozen=True)
 class StitchRow:
-    """A named path with either fixed pitch or ordered absolute distances in mm."""
+    """A named row with fixed pitch or explicit distances, all in mm.
+
+    Set loop_datum to an absolute path distance to punch one closed circuit.
+    """
 
     mark_id: str
     path: Path
@@ -59,9 +62,15 @@ class StitchRow:
     start_inset: float = 0
     end_inset: float = 0
     explicit_distances: tuple[float, ...] | None = field(default=None, kw_only=True)
+    loop_datum: float | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         _require_text(self.mark_id, "mark_id")
+        if self.loop_datum is not None:
+            if not 0 <= self.loop_datum < self.path.length:
+                raise ValueError(f"{self.mark_id}: loop datum must be within one circuit")
+            if self.explicit_distances is not None or self.start_inset != 0 or self.end_inset != 0:
+                raise ValueError(f"{self.mark_id}: loop mode cannot use explicit distances or insets")
         if self.explicit_distances is None:
             self.distances()
             return
@@ -78,6 +87,11 @@ class StitchRow:
             return iter(self.explicit_distances)
         if self.pitch is None:
             raise ValueError(f"{self.mark_id}: provide a pitch or explicit distances")
+        if self.loop_datum is not None:
+            datum = self.loop_datum
+            travel = loop_pitch_travel(self.path, pitch=self.pitch)
+            remaining = self.path.length - datum
+            return (datum + offset if offset < remaining else offset - remaining for offset in travel)
         return pitch_distances(
             self.path, pitch=self.pitch, start_inset=self.start_inset, end_inset=self.end_inset
         )
@@ -85,11 +99,25 @@ class StitchRow:
     def points(self) -> Iterator[Point]:
         return (self.path.point_at_distance(distance) for distance in self.distances())
 
+    @property
+    def closing_gap(self) -> float | None:
+        """Return mm from the last loop punch back to the datum, or None for an open row."""
+        if self.loop_datum is None:
+            return None
+        last = self.loop_datum
+        for distance in self.distances():
+            last = distance
+        travel = last - self.loop_datum
+        return -travel if travel < 0 else self.path.length - travel
+
 
 def pair_stitch_rows(
     first: StitchRow, second: StitchRow, *, reverse_second: bool, tolerance: float,
 ) -> tuple[tuple[Point, Point], ...]:
     """Pair complete rows as authored, with spans from the first to last punch."""
+    for row in (first, second):
+        if row.loop_datum is not None:
+            raise ValueError(f"{row.mark_id}: whole-row seam pairing does not support loop rows")
     first_marks, second_marks = tuple(first.distances()), tuple(second.distances())
     for row, marks in ((first, first_marks), (second, second_marks)):
         if len(marks) < 2:

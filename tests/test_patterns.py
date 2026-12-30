@@ -114,6 +114,46 @@ class PatternTests(unittest.TestCase):
             tuple((point, point) for point in points),
         )
 
+    def test_loop_pitch_does_not_duplicate_the_datum_in_print(self):
+        square = rectangle(0, 0, 10, 10)
+        for pitch, distances, gap in ((5, tuple(range(0, 40, 5)), 5), (6, tuple(range(0, 40, 6)), 4)):
+            with self.subTest(pitch=pitch):
+                row = StitchRow("loop", square, pitch=pitch, loop_datum=0)
+                self.assertEqual(tuple(row.distances()), distances)
+                self.assertEqual(row.closing_gap, gap)
+                self.assertEqual(tuple(row.points()).count((0, 0)), 1)
+                piece = PatternPiece(
+                    PatternMetadata("square", "Square", "grain", 1), square, stitch_rows=(row,)
+                )
+                (page,) = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4).tiles
+                (mapped,) = map_tile_geometry(piece, page.tile).stitch_rows
+                self.assertEqual(len(mapped.punches), len(distances))
+                self.assertEqual(mapped.punches.count((16, 263)), 1)
+
+    def test_loop_can_wrap_a_nonzero_datum(self):
+        square = rectangle(0, 0, 10, 10)
+        row = StitchRow("loop", square, pitch=6, loop_datum=35)
+        self.assertEqual(tuple(row.distances()), (35, 1, 7, 13, 19, 25, 31))
+        self.assertEqual(tuple(row.points()), ((0, 5), (1, 0), (7, 0), (10, 3), (10, 9), (5, 10), (0, 9)))
+        self.assertEqual(row.closing_gap, 4)
+        sparse = replace(row, pitch=45)
+        self.assertEqual(tuple(sparse.distances()), (35,))
+        self.assertEqual(sparse.closing_gap, 40)
+
+    def test_loop_requires_closed_path_and_exclusive_settings(self):
+        square = rectangle(0, 0, 10, 10)
+        with self.assertRaisesRegex(ValueError, "closed path"):
+            StitchRow("loop", Path((Line((0, 0), (10, 0)),)), pitch=5, loop_datum=0)
+        for settings in ({"loop_datum": 40}, {"start_inset": 1}, {"explicit_distances": (0, 5)}):
+            with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, "loop"):
+                StitchRow("loop", square, **({"pitch": 5, "loop_datum": 0} | settings))
+        open_policy = StitchRow("open-policy", square, pitch=5)
+        self.assertEqual(tuple(open_policy.distances()), tuple(range(0, 41, 5)))
+        self.assertIsNone(open_policy.closing_gap)
+        loop = replace(open_policy, loop_datum=0)
+        with self.assertRaisesRegex(ValueError, "whole-row seam pairing"):
+            pair_stitch_rows(open_policy, loop, reverse_second=False, tolerance=0)
+
 
 class SeamReferenceTests(unittest.TestCase):
     def setUp(self):

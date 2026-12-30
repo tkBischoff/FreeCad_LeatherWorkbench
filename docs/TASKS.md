@@ -99,6 +99,18 @@ All checks are **Local**, in millimetres within `1e-9`.
 | Use the wallet fixture's two 1.5 mm panels with zero and 1.5 mm clearance. | The pocket origins are `(5,5,1.5)` and `(5,5,3)` respectively. Flat print plans and mapped punches and outlines are identical. |
 | Pass negative/nonfinite clearance, nonpositive/nonfinite thickness or a sum that overflows. | Reject with `ValueError`. The existing explicit spacing API and its validation remain unchanged. |
 
+### L21 test oracle: fixed-pitch closed stitch rows
+
+**Status: complete locally.** [The loop row and print checks](../tests/test_patterns.py) passed in the 79-test local suite. H2, H9 and wrap-aware seam work (L39) remain open.
+
+All checks are **Local**. Compare travel and points within `1e-9` mm and punch counts exactly.
+
+| Setup | Expected result and verification |
+|---|---|
+| Follow a 10 mm square perimeter from `(0,0)` first along `+X`, with loop datum at distance 0. | Pitch 5 gives eight distances `0,5,...,35` and a 5 mm closing gap. Pitch 6 gives seven distances through 36 and a 4 mm closing gap. The source and a mapped tile contain the datum exactly once. |
+| Use the same square with datum 35 and pitch 6. | Distances in travel order are `(35,1,7,13,19,25,31)`, with source points `(0,5)`, `(1,0)`, `(7,0)`, `(10,3)`, `(10,9)`, `(5,10)`, `(0,9)` and a 4 mm closing gap. Pitch 45 puts one mark at the datum with a 40 mm closing gap. |
+| Request loop mode on an open path, use a datum outside `[0,40)`, or combine loop mode with explicit distances or nonzero insets. | Reject with `ValueError`. Without loop mode, the existing fixed-pitch endpoint behavior remains unchanged. Wrap-aware seam pairing is separate; whole-row pairing reports a loop instead of treating wrapped distances as an open span. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

@@ -126,6 +126,10 @@ class Path:
     def length(self) -> float:
         return self._end_distances[-1]
 
+    @property
+    def is_closed(self) -> bool:
+        return math.dist(self.segments[0].start, self.segments[-1].end) <= _JOIN_TOLERANCE_MM
+
     def point_at_distance(self, distance: float) -> Point:
         _validate_distance(distance, self.length)
         index = bisect_left(self._end_distances, distance)
