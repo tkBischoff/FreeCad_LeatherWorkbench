@@ -199,6 +199,12 @@ These are **Local** checks. Accept `AB`, `BC` and branch `BD`; then add `AC` wit
 
 These are **Local** checks. At 0.5 mm tolerance, inspect paired points offset along Y by `(0,0.6,1.2,0.5,0.8)` mm, with identity poses. Report one-based runs `2–3` (worst: pair 3, 1.2 mm) and `5–5` (worst: pair 5, 0.8 mm); pair 4 at tolerance separates the runs. Compare gaps within `1e-9` mm and indices exactly. At 2 mm tolerance there are no runs. For tied worst gaps, report the first pair with that gap.
 
+### L34 test oracle: folded pouch workflow
+
+**Status: complete locally.** [The folded pouch fixture](../tests/test_pouch_workflow.py) passed in the 96-test local suite. H6 and V2 remain open.
+
+These are **Local** checks, with `1e-9` mm coordinate tolerance. Use a flat `8×40` mm strip: front `y=0..10`, base `y=10..30`, back `y=30..40`. Hinges run along `+X` at 10 and 30 mm; fold the front by `-pi/2` and back by `+pi/2`. The marked tips `(8,0)` and `(8,40)` reach `(8,10,10)` and `(8,30,10)`. Place a separate side panel with its local Y pointing up from the base's front edge; its 10 mm high seam at the front aligns with the folded front punches at X `0,4,8`. Dropping only the side 2 mm gives a 2 mm gap at the wall-tip pair. Unfolding only the front returns its tip to `(8,0,0)` without changing the back, the 40 mm cut length, or A4 strip punch positions `(16,233)`, `(20,233)`, `(24,233)`. The real region split and sample remain H6/V2.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
