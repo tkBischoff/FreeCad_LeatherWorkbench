@@ -7,10 +7,9 @@ Each exposes length and point_at_distance() over the inclusive range
 from zero to its length. Invalid geometry and distances raise ValueError.
 """
 
+import math
 from bisect import bisect_left
 from dataclasses import dataclass, field
-import math
-
 
 Point = tuple[float, float]
 _JOIN_TOLERANCE_MM = 1e-9

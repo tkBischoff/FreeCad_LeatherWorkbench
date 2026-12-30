@@ -1,7 +1,7 @@
 """Ordered shell stitch ties in rest coordinates, with no bond or contact law."""
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 from .flex_mesh import BoundLandmark, MeshedPanel
 from .patterns import Face
@@ -40,8 +40,11 @@ class _BoundSeam:
     pairs: tuple[tuple[BoundLandmark, BoundLandmark], ...]
 
 
-def _bind_seams(seams: tuple[StitchSeam, ...], panels: tuple[MeshedPanel, ...],
-                thicknesses: tuple[float | None, ...]) -> tuple[_BoundSeam, ...]:
+def _bind_seams(
+    seams: tuple[StitchSeam, ...],
+    panels: tuple[MeshedPanel, ...],
+    thicknesses: tuple[float | None, ...],
+) -> tuple[_BoundSeam, ...]:
     indices = {panel.instance.instance_id: i for i, panel in enumerate(panels)}
     seen = set()
     bound = []
@@ -57,7 +60,11 @@ def _bind_seams(seams: tuple[StitchSeam, ...], panels: tuple[MeshedPanel, ...],
         offsets, sides = [], []
         faces = seam.facing_faces
         if proposal.join_type == "overlap":
-            if faces is None or len(faces) != 2 or any(face not in ("grain", "flesh") for face in faces):
+            if (
+                faces is None
+                or len(faces) != 2
+                or any(face not in ("grain", "flesh") for face in faces)
+            ):
                 raise ValueError(f"{name}: overlapping stitches require two facing material faces")
         elif proposal.join_type != "edge" or faces is not None:
             raise ValueError(f"{name}: edge stitches use the seam lines, not facing surfaces")
@@ -66,21 +73,27 @@ def _bind_seams(seams: tuple[StitchSeam, ...], panels: tuple[MeshedPanel, ...],
             i = indices.get(ref.instance_id)
             label = "AB"[side]
             if i is None or panels[i].instance.piece_id != ref.piece_id:
-                raise ValueError(f"{name}, Side {label}: no shell matches {ref.instance_id!r}/{ref.piece_id!r}")
+                raise ValueError(
+                    f"{name}, Side {label}: no shell matches {ref.instance_id!r}/{ref.piece_id!r}"
+                )
             sides.append(i)
             thickness = thicknesses[i]
             offset = 0.0
             if faces is not None:
                 if thickness is None or not 0 < thickness < math.inf:
-                    raise ValueError(f"{name}, Side {label}: overlap requires finite positive thickness in mm")
+                    raise ValueError(
+                        f"{name}, Side {label}: overlap requires finite positive thickness in mm"
+                    )
                 offset = (1 if faces[side] == panels[i].mesh.positive_face else -1) * thickness / 2
             offsets.append(offset)
         a, b = sides
         if a == b:
             raise ValueError(f"{name}: cannot stitch a shell instance to itself")
         pairs = tuple(
-            (panels[a].bind(f"{name} pair {index} Side A", left.point),
-             panels[b].bind(f"{name} pair {index} Side B", right.point))
+            (
+                panels[a].bind(f"{name} pair {index} Side A", left.point),
+                panels[b].bind(f"{name} pair {index} Side B", right.point),
+            )
             for index, (left, right) in enumerate(preview.pairs, 1)
         )
         bound.append(_BoundSeam(preview, (a, b), (offsets[0], offsets[1]), pairs))
@@ -127,12 +140,20 @@ class _ShellPoint:
             cross = np.cross(fx, fy)
             length = np.linalg.norm(cross)
             if not math.isfinite(length) or length <= 1e-12:
-                raise _CollapsedShellFace(f"{self.label}: cannot evaluate the normal of a collapsed surface")
+                raise _CollapsedShellFace(
+                    f"{self.label}: cannot evaluate the normal of a collapsed surface"
+                )
             normal = cross / length
             outward = self.rotation @ (normal if self.offset > 0 else -normal)
             position += self.offset * normal
-            cross_jac = (np.cross(eye, fy).T[:, :, None] * self.gradient[:, 0]
-                         + np.cross(fx, eye).T[:, :, None] * self.gradient[:, 1])
+            cross_jac = (
+                np.cross(eye, fy).T[:, :, None] * self.gradient[:, 0]
+                + np.cross(fx, eye).T[:, :, None] * self.gradient[:, 1]
+            )
             normalized_jac = (eye - np.outer(normal, normal)) @ cross_jac.reshape(3, -1) / length
             jacobian += self.offset * normalized_jac.reshape(jacobian.shape)
-        return self.rotation @ position + self.origin, self.rotation @ jacobian.reshape(3, -1), outward
+        return (
+            self.rotation @ position + self.origin,
+            self.rotation @ jacobian.reshape(3, -1),
+            outward,
+        )

@@ -1,36 +1,67 @@
-from dataclasses import replace
 import math
 import unittest
+from dataclasses import replace
 
-from freecad.leatherworking.core.flex_equilibrium import ShellPanel, _layout, _PanelSystem, solve_shell_equilibrium
+from freecad.leatherworking.core.flex_equilibrium import (
+    ShellPanel,
+    _layout,
+    _PanelSystem,
+    solve_shell_equilibrium,
+)
 from freecad.leatherworking.core.flex_material import EstimatedMaterial
 from freecad.leatherworking.core.flex_mesh import MeshedPanel, RestMesh
 from freecad.leatherworking.core.flex_stitches import StitchSeam, _ShellPoint
 from freecad.leatherworking.core.paths import Line, Path
-from freecad.leatherworking.core.patterns import PatternInstance, PatternMetadata, PatternPiece, StitchRow
+from freecad.leatherworking.core.patterns import (
+    PatternInstance,
+    PatternMetadata,
+    PatternPiece,
+    StitchRow,
+)
 from freecad.leatherworking.core.seam_references import (
-    SavedSeamSpan, SeamPick, SeamProposal, SeamReferenceError, SeamRowReference, preview_seam,
+    SavedSeamSpan,
+    SeamPick,
+    SeamProposal,
+    SeamReferenceError,
+    SeamRowReference,
+    preview_seam,
 )
 from freecad.leatherworking.core.transforms import Frame, RigidTransform
 
 
 def _fixture(join_type="edge"):
     corners = ((0, 0), (12, 0), (12, 4), (0, 4))
-    outline = Path(tuple(Line(a, b) for a, b in zip(corners, (*corners[1:], corners[0]), strict=True)))
+    outline = Path(
+        tuple(Line(a, b) for a, b in zip(corners, (*corners[1:], corners[0]), strict=True))
+    )
     instances = (PatternInstance("outer", "a"), PatternInstance("inner", "b"))
     pieces, shells, picks = [], [], []
     for i, (instance, step, thickness) in enumerate(zip(instances, (6, 4), (1, 2), strict=True)):
         vertices = tuple((x, y) for x in range(0, 13, step) for y in (0, 4))
-        triangles = tuple(tri for j in range(0, len(vertices) - 2, 2)
-                          for tri in ((j, j + 2, j + 1), (j + 2, j + 3, j + 1)))
+        triangles = tuple(
+            tri
+            for j in range(0, len(vertices) - 2, 2)
+            for tri in ((j, j + 2, j + 1), (j + 2, j + 3, j + 1))
+        )
         panel = MeshedPanel(instance, RestMesh(vertices, triangles, "grain"))
         start, end = ((0, 0), (12, 0)) if i == 0 else ((12, 0), (0, 0))
         row = StitchRow("edge", Path((Line(start, end),)), pitch=3)
-        pieces.append(PatternPiece(PatternMetadata(instance.piece_id, instance.piece_id, "grain", thickness),
-                                   outline, stitch_rows=(row,)))
+        pieces.append(
+            PatternPiece(
+                PatternMetadata(instance.piece_id, instance.piece_id, "grain", thickness),
+                outline,
+                stitch_rows=(row,),
+            )
+        )
         stiffness = EstimatedMaterial(1000, 0.25, "synthetic").stiffness(thickness)
         shells.append(ShellPanel(panel, stiffness, 1000, thickness_mm=thickness))
-        picks.append(SeamPick(SavedSeamSpan(SeamRowReference(instance.instance_id, instance.piece_id, "edge"), 0, 12)))
+        picks.append(
+            SeamPick(
+                SavedSeamSpan(
+                    SeamRowReference(instance.instance_id, instance.piece_id, "edge"), 0, 12
+                )
+            )
+        )
     proposal = SeamProposal("long-seam", *picks, join_type, "authored", True, 1e-9)
     return tuple(shells), instances, tuple(pieces), proposal
 
@@ -46,15 +77,17 @@ class ShellStitchInputTests(unittest.TestCase):
             solve_shell_equilibrium(shells, stitches=(seam,))
         facing = replace(seam, facing_faces=("grain", "flesh"))
         with self.assertRaisesRegex(ValueError, "long-seam, Side B.*thickness"):
-            solve_shell_equilibrium((shells[0], replace(shells[1], thickness_mm=None)), stitches=(facing,))
+            solve_shell_equilibrium(
+                (shells[0], replace(shells[1], thickness_mm=None)), stitches=(facing,)
+            )
 
 
 class RealShellStitchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         try:
-            import ngsolve
-            import scipy
+            import ngsolve  # noqa: F401 - probe the optional solver dependency
+            import scipy  # noqa: F401 - probe the optional solver dependency
         except ModuleNotFoundError as error:
             if error.name not in ("ngsolve", "netgen", "scipy"):
                 raise
@@ -98,8 +131,9 @@ class RealShellStitchTests(unittest.TestCase):
 
     def test_tilted_overlap_leaves_the_off_seam_surface_free(self):
         (a, b), instances, pieces, proposal = _fixture("overlap")
-        pose = RigidTransform(Frame((0, -0.5, math.sqrt(3) / 2 + 0.5), (1, 0, 0),
-                                    (0, -0.5, math.sqrt(3) / 2)))
+        pose = RigidTransform(
+            Frame((0, -0.5, math.sqrt(3) / 2 + 0.5), (1, 0, 0), (0, -0.5, math.sqrt(3) / 2))
+        )
         seam = StitchSeam(preview_seam(proposal, instances, pieces), ("grain", "flesh"))
         result = solve_shell_equilibrium((a, replace(b, pose=pose)), stitches=(seam,))
         self.assertTrue(result.converged, result.failure)
@@ -122,8 +156,9 @@ class RealShellStitchTests(unittest.TestCase):
         system.solution.components[0].Set(ng.CF((0, 0, ng.y / 2)))
         point = _ShellPoint(ng, system, a.panel.bind("normal-check", (2, 1)), 0.5)
         position, analytic, _ = point.evaluate()
-        np.testing.assert_allclose(position, (2, 1 - 0.5 / math.sqrt(5), 0.5 + 1 / math.sqrt(5)),
-                                   rtol=0, atol=1e-8)
+        np.testing.assert_allclose(
+            position, (2, 1 - 0.5 / math.sqrt(5), 0.5 + 1 / math.sqrt(5)), rtol=0, atol=1e-8
+        )
         for column, dof in enumerate(point.dofs.ravel()):
             previous = system.values[dof]
             system.values[dof] = previous + 1e-6
@@ -131,4 +166,6 @@ class RealShellStitchTests(unittest.TestCase):
             system.values[dof] = previous - 1e-6
             minus, _, _ = point.evaluate()
             system.values[dof] = previous
-            np.testing.assert_allclose(analytic[:, column], (plus - minus) / 2e-6, rtol=0, atol=1e-7)
+            np.testing.assert_allclose(
+                analytic[:, column], (plus - minus) / 2e-6, rtol=0, atol=1e-7
+            )

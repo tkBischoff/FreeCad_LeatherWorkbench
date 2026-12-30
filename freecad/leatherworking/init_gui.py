@@ -8,9 +8,7 @@ from .commands import CreatePatternCommand, InstallationStatusCommand
 
 class LeatherworkingWorkbench(Gui.Workbench):
     MenuText = App.Qt.translate("Leatherworking", "Leatherworking")
-    ToolTip = App.Qt.translate(
-        "Leatherworking", "Leatherworking pattern design and assembly"
-    )
+    ToolTip = App.Qt.translate("Leatherworking", "Leatherworking pattern design and assembly")
     Icon = str(Path(__file__).parent / "resources" / "icons" / "leatherworking.svg")
 
     def Initialize(self):

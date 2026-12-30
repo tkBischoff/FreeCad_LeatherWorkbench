@@ -1,10 +1,10 @@
 """Stitch marks sampled by distance along a directed planar path."""
 
+import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from itertools import count
-import math
 
 from .paths import Path, Point
 
@@ -50,7 +50,11 @@ def loop_pitch_travel(path: Path, *, pitch: float) -> Iterator[float]:
 
 
 def _stitch_distances(
-    start: float, limit: float, pitch: float, *, include_limit: bool = True,
+    start: float,
+    limit: float,
+    pitch: float,
+    *,
+    include_limit: bool = True,
 ) -> Iterator[float]:
     yield start
     if start == limit:
@@ -64,7 +68,11 @@ def _stitch_distances(
             raise ValueError("Stitch pitch is too small to advance along the path")
         if distance >= cutoff:
             # Permit one floating-point step of overshoot at a nominal endpoint.
-            if include_limit and math.isfinite(distance) and distance <= math.nextafter(limit, math.inf):
+            if (
+                include_limit
+                and math.isfinite(distance)
+                and distance <= math.nextafter(limit, math.inf)
+            ):
                 yield limit
             return
         yield distance
@@ -101,7 +109,12 @@ class StitchCountOption:
 
 
 def feasible_stitch_counts(
-    first: SeamSpan, second: SeamSpan, *, min_pitch: float, max_pitch: float, tolerance: float,
+    first: SeamSpan,
+    second: SeamSpan,
+    *,
+    min_pitch: float,
+    max_pitch: float,
+    tolerance: float,
 ) -> Iterator[StitchCountOption]:
     """List ascending shared counts whose reported pitches are in the inclusive mm interval."""
     validate_seam_lengths(first.name, first.length, second.name, second.length, tolerance)
@@ -120,14 +133,21 @@ def feasible_stitch_counts(
     def options() -> Iterator[StitchCountOption]:
         for gaps in range(min_gaps, max_gaps + 1):
             first_pitch, second_pitch = float(a / gaps), float(b / gaps)
-            if min_pitch <= min(first_pitch, second_pitch) and max(first_pitch, second_pitch) <= max_pitch:
+            if (
+                min_pitch <= min(first_pitch, second_pitch)
+                and max(first_pitch, second_pitch) <= max_pitch
+            ):
                 yield StitchCountOption(gaps + 1, first_pitch, second_pitch)
 
     return options()
 
 
 def validate_seam_lengths(
-    first_name: str, first_length: float, second_name: str, second_length: float, tolerance: float,
+    first_name: str,
+    first_length: float,
+    second_name: str,
+    second_length: float,
+    tolerance: float,
 ) -> None:
     if not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("Seam tolerance must be finite and nonnegative")
@@ -139,7 +159,11 @@ def validate_seam_lengths(
 
 
 def validate_paired_travel(
-    first_name: str, first: Sequence[float], second_name: str, second: Sequence[float], tolerance: float,
+    first_name: str,
+    first: Sequence[float],
+    second_name: str,
+    second: Sequence[float],
+    tolerance: float,
 ) -> None:
     for index, (a, b) in enumerate(zip(first, second, strict=True), start=1):
         if abs(a - b) > tolerance:
@@ -170,8 +194,13 @@ def pair_seam_stitches(
     return tuple(
         (first.path.point_at_distance(a), second.path.point_at_distance(b))
         for a, b in pair_seam_positions(
-            first, second, stitch_count=stitch_count, reverse_second=reverse_second, tolerance=tolerance,
-            first_manual=first_manual, second_manual=second_manual,
+            first,
+            second,
+            stitch_count=stitch_count,
+            reverse_second=reverse_second,
+            tolerance=tolerance,
+            first_manual=first_manual,
+            second_manual=second_manual,
         )
     )
 
@@ -200,8 +229,11 @@ def pair_seam_positions(
 
     if first_manual is not None or second_manual is not None:
         validate_paired_travel(
-            first.name, tuple(abs(a - first.start) for a in first_positions),
-            second.name, tuple(abs(b - second_start) for b in second_positions), tolerance,
+            first.name,
+            tuple(abs(a - first.start) for a in first_positions),
+            second.name,
+            tuple(abs(b - second_start) for b in second_positions),
+            tolerance,
         )
 
     return tuple(zip(first_positions, second_positions, strict=True))
@@ -214,8 +246,10 @@ def _seam_positions(
         delta = span.end - span.start
         positions = (
             span.start,
-            *(span.start + delta * (index / (stitch_count - 1))
-              for index in range(1, stitch_count - 1)),
+            *(
+                span.start + delta * (index / (stitch_count - 1))
+                for index in range(1, stitch_count - 1)
+            ),
             span.end,
         )
     else:

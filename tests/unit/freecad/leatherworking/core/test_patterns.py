@@ -1,20 +1,43 @@
-from dataclasses import asdict, replace
 import math
 import unittest
+from dataclasses import asdict, replace
 
 from freecad.leatherworking.core.glue_joints import (
-    GlueJoint, bind_glue_joint, resolve_glue_joint, summarize_adhesive_coverage,
+    GlueJoint,
+    bind_glue_joint,
+    resolve_glue_joint,
+    summarize_adhesive_coverage,
 )
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
-    AlignmentMark, FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, SeamPath, StitchRow,
-    pair_stitch_rows, preview_pattern_mark, select_loop_punches, select_row_punches,
+    AlignmentMark,
+    FoldLine,
+    GlueZone,
+    PatternInstance,
+    PatternMetadata,
+    PatternPiece,
+    SeamPath,
+    StitchRow,
+    pair_stitch_rows,
+    preview_pattern_mark,
+    select_loop_punches,
+    select_row_punches,
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.seam_references import (
-    SavedPathSpan, SavedSeamSpan, SeamPathReference, SeamPick, SeamProposal, SeamReferenceError, SeamRowReference,
-    pair_saved_path_spans, pair_saved_row_punches, pair_saved_seam, preview_seam, resolve_seam_rows,
+    SavedPathSpan,
+    SavedSeamSpan,
+    SeamPathReference,
+    SeamPick,
+    SeamProposal,
+    SeamReferenceError,
+    SeamRowReference,
+    pair_saved_path_spans,
+    pair_saved_row_punches,
+    pair_saved_seam,
+    preview_seam,
+    resolve_seam_rows,
 )
 from freecad.leatherworking.core.tile_layout import PaperSize
 
@@ -29,8 +52,12 @@ class PatternTests(unittest.TestCase):
         outline = rectangle(0, 0, 10, 10)
         adhesive = GlueZone("adhesive", rectangle(1, 1, 8, 8), "flesh")
         patch = GlueZone("patch", rectangle(2, 2, 6, 6), "grain")
-        shell = PatternPiece(PatternMetadata("shell", "Shell", "grain", 2), outline, glue_zones=(adhesive,))
-        lining = PatternPiece(PatternMetadata("lining", "Lining", "grain", 1), outline, glue_zones=(patch,))
+        shell = PatternPiece(
+            PatternMetadata("shell", "Shell", "grain", 2), outline, glue_zones=(adhesive,)
+        )
+        lining = PatternPiece(
+            PatternMetadata("lining", "Lining", "grain", 1), outline, glue_zones=(patch,)
+        )
         source = PatternInstance("outer", "shell")
         a = PatternInstance("lining-A", "lining")
         b = PatternInstance("lining-B", "lining")
@@ -45,16 +72,31 @@ class PatternTests(unittest.TestCase):
         self.assertIs(result.mate.target_zone, patch)
         for instances, pieces, joint, message in (
             ((source, a), (shell, lining), whole, "target.*missing instance 'lining-B'"),
-            ((source, a, replace(b, piece_id="shell")), (shell, lining), whole, "target.*'lining-B'.*'lining'.*'shell'"),
-            ((source, a, b), (shell, replace(lining, glue_zones=())), zoned, "piece 'lining'.*zone 'patch'.*missing"),
+            (
+                (source, a, replace(b, piece_id="shell")),
+                (shell, lining),
+                whole,
+                "target.*'lining-B'.*'lining'.*'shell'",
+            ),
+            (
+                (source, a, b),
+                (shell, replace(lining, glue_zones=())),
+                zoned,
+                "piece 'lining'.*zone 'patch'.*missing",
+            ),
         ):
-            with self.subTest(message=message), self.assertRaisesRegex(ValueError, f"liner-bond.*{message}"):
+            with (
+                self.subTest(message=message),
+                self.assertRaisesRegex(ValueError, f"liner-bond.*{message}"),
+            ):
                 bind_glue_joint(joint, source, b, instances, pieces)
 
     def test_glue_binding_requires_distinct_instance_ids_not_distinct_definitions(self):
         outline = rectangle(0, 0, 10, 10)
         zone = GlueZone("adhesive", rectangle(1, 1, 8, 8), "flesh")
-        shell = PatternPiece(PatternMetadata("shell", "Shell", "grain", 2), outline, glue_zones=(zone,))
+        shell = PatternPiece(
+            PatternMetadata("shell", "Shell", "grain", 2), outline, glue_zones=(zone,)
+        )
         first = PatternInstance("outer", "shell")
         second = PatternInstance("inner", "shell")
         joint = GlueJoint("liner-bond", "adhesive", "flesh", "grain")
@@ -70,7 +112,9 @@ class PatternTests(unittest.TestCase):
         sibling = StitchRow("sibling", path, pitch=6)
         row = StitchRow("edge", path, pitch=4)
         original = PatternPiece(
-            PatternMetadata("pocket", "Pocket", "grain", 1), outline, stitch_rows=(sibling, row),
+            PatternMetadata("pocket", "Pocket", "grain", 1),
+            outline,
+            stitch_rows=(sibling, row),
         )
         candidate = preview_pattern_mark(original, "edit", replace(row, pitch=3))
         self.assertIs(candidate.outline, outline)
@@ -94,7 +138,9 @@ class PatternTests(unittest.TestCase):
         candidate = piece
         for edit in (edited_fold, edited_cross, edited_glue):
             candidate = preview_pattern_mark(candidate, "edit", edit)
-        self.assertEqual((piece.folds, piece.alignment_marks, piece.glue_zones), ((fold,), (cross,), (glue,)))
+        self.assertEqual(
+            (piece.folds, piece.alignment_marks, piece.glue_zones), ((fold,), (cross,), (glue,))
+        )
         self.assertEqual(
             (candidate.folds, candidate.alignment_marks, candidate.glue_zones),
             ((edited_fold,), (edited_cross,), (edited_glue,)),
@@ -133,8 +179,12 @@ class PatternTests(unittest.TestCase):
 
     def test_metadata_round_trip_preserves_face_and_handedness(self):
         data = {
-            "piece_id": "pocket", "name": "Wallet pocket", "face": "grain",
-            "mirrored": True, "quantity": 2, "thickness": 1.5,
+            "piece_id": "pocket",
+            "name": "Wallet pocket",
+            "face": "grain",
+            "mirrored": True,
+            "quantity": 2,
+            "thickness": 1.5,
         }
         metadata = PatternMetadata(
             "pocket", "Wallet pocket", face="grain", thickness=1.5, quantity=2, mirrored=True
@@ -158,9 +208,17 @@ class PatternTests(unittest.TestCase):
     def test_invalid_metadata_and_mark_inputs(self):
         metadata = PatternMetadata("pocket", "Wallet pocket", face="grain", thickness=1.5)
         for field, value in (
-            ("piece_id", ""), ("name", " "), ("face", "top"), ("mirrored", 1),
-            ("quantity", 0), ("quantity", 1.5), ("quantity", True),
-            ("thickness", 0), ("thickness", -1), ("thickness", math.inf), ("thickness", math.nan),
+            ("piece_id", ""),
+            ("name", " "),
+            ("face", "top"),
+            ("mirrored", 1),
+            ("quantity", 0),
+            ("quantity", 1.5),
+            ("quantity", True),
+            ("thickness", 0),
+            ("thickness", -1),
+            ("thickness", math.inf),
+            ("thickness", math.nan),
         ):
             with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
                 replace(metadata, **{field: value})
@@ -202,7 +260,10 @@ class PatternTests(unittest.TestCase):
 
     def test_loop_pitch_does_not_duplicate_the_datum_in_print(self):
         square = rectangle(0, 0, 10, 10)
-        for pitch, distances, gap in ((5, tuple(range(0, 40, 5)), 5), (6, tuple(range(0, 40, 6)), 4)):
+        for pitch, distances, gap in (
+            (5, tuple(range(0, 40, 5)), 5),
+            (6, tuple(range(0, 40, 6)), 4),
+        ):
             with self.subTest(pitch=pitch):
                 row = StitchRow("loop", square, pitch=pitch, loop_datum=0)
                 self.assertEqual(tuple(row.distances()), distances)
@@ -221,7 +282,9 @@ class PatternTests(unittest.TestCase):
         row = StitchRow("loop", square, pitch=4.1, loop_datum=0)
         self.assertEqual(len(tuple(row.points())), 30)
         self.assertAlmostEqual(row.closing_gap, 4.1, delta=1e-9)
-        piece = PatternPiece(PatternMetadata("square", "Square", "grain", 1), square, stitch_rows=(row,))
+        piece = PatternPiece(
+            PatternMetadata("square", "Square", "grain", 1), square, stitch_rows=(row,)
+        )
         (page,) = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4).tiles
         (mapped,) = map_tile_geometry(piece, page.tile).stitch_rows
         self.assertEqual(len(mapped.punches), 30)
@@ -231,7 +294,9 @@ class PatternTests(unittest.TestCase):
         square = rectangle(0, 0, 10, 10)
         row = StitchRow("loop", square, pitch=6, loop_datum=35)
         self.assertEqual(tuple(row.distances()), (35, 1, 7, 13, 19, 25, 31))
-        self.assertEqual(tuple(row.points()), ((0, 5), (1, 0), (7, 0), (10, 3), (10, 9), (5, 10), (0, 9)))
+        self.assertEqual(
+            tuple(row.points()), ((0, 5), (1, 0), (7, 0), (10, 3), (10, 9), (5, 10), (0, 9))
+        )
         self.assertEqual(row.closing_gap, 4)
         sparse = replace(row, pitch=45)
         self.assertEqual(tuple(sparse.distances()), (35,))
@@ -252,19 +317,22 @@ class PatternTests(unittest.TestCase):
             pair_stitch_rows(open_policy, loop, reverse_second=False, tolerance=0)
 
     def test_selecting_adjacent_punch_spans_preserves_row_punch_identity(self):
-        row = StitchRow(
-            "edge", Path((Line((0, 0), (12, 0)),)), explicit_distances=(0, 2, 5, 9, 12)
-        )
+        row = StitchRow("edge", Path((Line((0, 0), (12, 0)),)), explicit_distances=(0, 2, 5, 9, 12))
         first = select_row_punches(row, start=2, end=9)
         second = select_row_punches(row, start=12, end=9)
-        for punches, distances, numbers in ((first, (2, 5, 9), (2, 3, 4)), (second, (12, 9), (5, 4))):
+        for punches, distances, numbers in (
+            (first, (2, 5, 9), (2, 3, 4)),
+            (second, (12, 9), (5, 4)),
+        ):
             self.assertEqual(tuple(punch.distance for punch in punches), distances)
             self.assertEqual(tuple(punch.number for punch in punches), numbers)
         self.assertEqual(first[-1], second[-1])
         self.assertEqual((first[-1].row_id, first[-1].point), ("edge", (9, 0)))
 
         piece = PatternPiece(
-            PatternMetadata("piece", "Piece", "grain", 1), rectangle(0, 0, 12, 6), stitch_rows=(row,)
+            PatternMetadata("piece", "Piece", "grain", 1),
+            rectangle(0, 0, 12, 6),
+            stitch_rows=(row,),
         )
         (page,) = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4).tiles
         (mapped,) = map_tile_geometry(piece, page.tile).stitch_rows
@@ -309,10 +377,14 @@ class GlueJointTests(unittest.TestCase):
         source_zone = GlueZone("adhesive", rectangle(1, 1, 2, 2), "flesh")
         target_zone = GlueZone("patch", rectangle(2, 1, 2, 2), "grain")
         source = PatternPiece(
-            PatternMetadata("shell", "Shell", "grain", 2), rectangle(0, 0, 8, 6), glue_zones=(source_zone,)
+            PatternMetadata("shell", "Shell", "grain", 2),
+            rectangle(0, 0, 8, 6),
+            glue_zones=(source_zone,),
         )
         target = PatternPiece(
-            PatternMetadata("lining", "Lining", "grain", 1), rectangle(0, 0, 8, 6), glue_zones=(target_zone,)
+            PatternMetadata("lining", "Lining", "grain", 1),
+            rectangle(0, 0, 8, 6),
+            glue_zones=(target_zone,),
         )
         whole = GlueJoint("bond", "adhesive", "flesh", "grain")
         resolved = resolve_glue_joint(whole, source, target)
@@ -335,15 +407,24 @@ class GlueJointTests(unittest.TestCase):
             self.assertAlmostEqual(report.coverage_percent, 92.5, delta=1e-9)
             self.assertEqual(report.exceeds_allowance, warns)
         for zone, covered in ((None, 185), (200, None), (None, None)):
-            self.assertIsNone(summarize_adhesive_coverage(zone, covered, allowable_uncovered_area=15))
+            self.assertIsNone(
+                summarize_adhesive_coverage(zone, covered, allowable_uncovered_area=15)
+            )
         report = summarize_adhesive_coverage(200, 0, allowable_uncovered_area=15)
         assert report is not None
-        self.assertEqual((report.uncovered_area, report.coverage_percent, report.exceeds_allowance), (200, 0, True))
+        self.assertEqual(
+            (report.uncovered_area, report.coverage_percent, report.exceeds_allowance),
+            (200, 0, True),
+        )
 
     def test_adhesive_coverage_rejects_invalid_host_measurements(self):
         for zone, covered, allowance, field in (
-            (0, 0, 0, "zone area"), (math.inf, 0, 0, "zone area"), (10, -1, 0, "Covered"),
-            (10, 11, 0, "exceed"), (10, 0, -1, "Allowable"), (10, 0, math.nan, "Allowable"),
+            (0, 0, 0, "zone area"),
+            (math.inf, 0, 0, "zone area"),
+            (10, -1, 0, "Covered"),
+            (10, 11, 0, "exceed"),
+            (10, 0, -1, "Allowable"),
+            (10, 0, math.nan, "Allowable"),
         ):
             with self.subTest(zone=zone, covered=covered, allowance=allowance):
                 with self.assertRaisesRegex(ValueError, field):
@@ -358,7 +439,8 @@ class SeamReferenceTests(unittest.TestCase):
             PatternMetadata("pocket", "Pocket", "grain", 1.5), outline, stitch_rows=(row,)
         )
         self.back = PatternPiece(
-            PatternMetadata("back", "Backing", "grain", 1.5), outline,
+            PatternMetadata("back", "Backing", "grain", 1.5),
+            outline,
             stitch_rows=(replace(row, pitch=3),),
         )
         self.front = PatternInstance("front", "pocket")
@@ -379,24 +461,40 @@ class SeamReferenceTests(unittest.TestCase):
         pieces = (replace(self.pocket, stitch_rows=(spare,)), self.back)
         with self.assertRaisesRegex(SeamReferenceError, "pocket-seam.*pocket.*missing row 'edge'"):
             self.resolve(instances, pieces)
-        plan = build_print_plan(tuple(PrintPiece.from_pattern(piece) for piece in pieces), PaperSize.A4)
+        plan = build_print_plan(
+            tuple(PrintPiece.from_pattern(piece) for piece in pieces), PaperSize.A4
+        )
         self.assertEqual(
-            [map_tile_geometry(piece, page.tile).stitch_rows[0].mark_id
-             for piece, page in zip(pieces, plan.tiles, strict=True)],
+            [
+                map_tile_geometry(piece, page.tile).stitch_rows[0].mark_id
+                for piece, page in zip(pieces, plan.tiles, strict=True)
+            ],
             ["spare", "edge"],
         )
 
     def test_missing_ambiguous_and_reassigned_ids_are_distinguished(self):
         for instances, pieces, message in (
             ((self.rear,), (self.pocket, self.back), "missing instance 'front'"),
-            ((self.front, self.front, self.rear), (self.pocket, self.back), "ambiguous instance 'front'"),
+            (
+                (self.front, self.front, self.rear),
+                (self.pocket, self.back),
+                "ambiguous instance 'front'",
+            ),
             ((self.front, self.rear), (self.back,), "missing piece 'pocket'"),
-            ((self.front, self.rear), (self.pocket, self.pocket, self.back), "ambiguous piece 'pocket'"),
-            ((replace(self.front, piece_id="back"), self.rear), (self.pocket, self.back),
-             "instance 'front'.*'pocket'.*'back'"),
+            (
+                (self.front, self.rear),
+                (self.pocket, self.pocket, self.back),
+                "ambiguous piece 'pocket'",
+            ),
+            (
+                (replace(self.front, piece_id="back"), self.rear),
+                (self.pocket, self.back),
+                "instance 'front'.*'pocket'.*'back'",
+            ),
         ):
-            with self.subTest(message=message), self.assertRaisesRegex(
-                SeamReferenceError, f"pocket-seam.*{message}"
+            with (
+                self.subTest(message=message),
+                self.assertRaisesRegex(SeamReferenceError, f"pocket-seam.*{message}"),
             ):
                 self.resolve(instances, pieces)
 
@@ -405,26 +503,37 @@ class SeamReferenceTests(unittest.TestCase):
         instances = self.front, self.rear
 
         def resize(piece, length, *, pitch=2, start_inset=0):
-            row = StitchRow("edge", Path((Line((0, 0), (length, 0)),)), pitch=pitch, start_inset=start_inset)
+            row = StitchRow(
+                "edge", Path((Line((0, 0), (length, 0)),)), pitch=pitch, start_inset=start_inset
+            )
             return replace(piece, stitch_rows=(row,))
 
         def pair(pocket, back):
             return pair_saved_seam(
-                "pocket-seam", first, second, instances, (pocket, back),
-                reverse_second=False, tolerance=1e-9,
+                "pocket-seam",
+                first,
+                second,
+                instances,
+                (pocket, back),
+                reverse_second=False,
+                tolerance=1e-9,
             )
 
         pocket, back = resize(self.pocket, 20), resize(self.back, 20)
         expected = tuple(((x, 0), (x, 0)) for x in range(2, 19, 2))
         self.assertEqual(pair(pocket, back), expected)
-        for (a, b), (expected_a, expected_b) in zip(pair(resize(pocket, 22), back), expected, strict=True):
+        for (a, b), (expected_a, expected_b) in zip(
+            pair(resize(pocket, 22), back), expected, strict=True
+        ):
             self.assertAlmostEqual(math.dist(a, expected_a), 0, delta=1e-9)
             self.assertAlmostEqual(math.dist(b, expected_b), 0, delta=1e-9)
         with self.assertRaisesRegex(ValueError, "pocket-seam.*row 'edge'.*18 mm.*outside.*15 mm"):
             pair(resize(pocket, 15), back)
         with self.assertRaisesRegex(SeamReferenceError, "pocket-seam.*missing row 'edge'"):
             pair(replace(pocket, stitch_rows=()), back)
-        with self.assertRaisesRegex(ValueError, "pocket-seam.*piece 'back'.*expected 9 manual stitch marks"):
+        with self.assertRaisesRegex(
+            ValueError, "pocket-seam.*piece 'back'.*expected 9 manual stitch marks"
+        ):
             pair(pocket, resize(back, 20, pitch=4, start_inset=2))
         self.assertEqual(pair(pocket, back), expected)
         self.assertEqual((first.start, first.end, second.start, second.end), (2, 18, 2, 18))
@@ -439,9 +548,13 @@ class SeamReferenceTests(unittest.TestCase):
         def pair(a=first, source=pocket, *, length=15, reverse=False):
             straight = StitchRow("edge", Path((Line((0, 0), (length, 0)),)), pitch=5)
             return pair_saved_row_punches(
-                "loop-seam", a, second if length == 15 else replace(second, end=length),
-                (self.front, self.rear), (source, replace(self.back, stitch_rows=(straight,))),
-                reverse_second=reverse, tolerance=1e-9,
+                "loop-seam",
+                a,
+                second if length == 15 else replace(second, end=length),
+                (self.front, self.rear),
+                (source, replace(self.back, stitch_rows=(straight,))),
+                reverse_second=reverse,
+                tolerance=1e-9,
             )
 
         for reverse, numbers in ((False, (1, 2, 3, 4)), (True, (4, 3, 2, 1))):
@@ -456,7 +569,9 @@ class SeamReferenceTests(unittest.TestCase):
         self.assertEqual(tuple(a.distance for a, _ in result.pairs), (35, 30, 25, 20, 15, 10))
         with self.assertRaisesRegex(SeamReferenceError, "loop-seam.*lengths differ"):
             pair(negative)
-        with self.assertRaisesRegex(SeamReferenceError, "loop-seam.*35 mm is not an existing punch"):
+        with self.assertRaisesRegex(
+            SeamReferenceError, "loop-seam.*35 mm is not an existing punch"
+        ):
             pair(source=replace(pocket, stitch_rows=(replace(loop, pitch=4),)))
 
     def test_explicit_path_pairs_are_preview_only_and_never_resolve_to_cut_edge(self):
@@ -470,8 +585,14 @@ class SeamReferenceTests(unittest.TestCase):
 
         def pair(current):
             return pair_saved_path_spans(
-                "guide-seam", first, second, (self.front, self.rear), current,
-                stitch_count=4, reverse_second=True, tolerance=1e-9,
+                "guide-seam",
+                first,
+                second,
+                (self.front, self.rear),
+                current,
+                stitch_count=4,
+                reverse_second=True,
+                tolerance=1e-9,
             )
 
         result = pair(pieces)
@@ -482,18 +603,27 @@ class SeamReferenceTests(unittest.TestCase):
             self.assertAlmostEqual(b.distance, 12 - x, delta=1e-9)
             self.assertAlmostEqual(math.dist(a.point, (x, 0)), 0, delta=1e-9)
             self.assertAlmostEqual(math.dist(b.point, (12 - x, 2)), 0, delta=1e-9)
-        plan = build_print_plan(tuple(PrintPiece.from_pattern(piece) for piece in pieces), PaperSize.A4)
+        plan = build_print_plan(
+            tuple(PrintPiece.from_pattern(piece) for piece in pieces), PaperSize.A4
+        )
         for piece, page in zip(pieces, plan.tiles, strict=True):
             self.assertEqual(piece.stitch_rows, ())
             self.assertEqual(map_tile_geometry(piece, page.tile).stitch_rows, ())
-        with self.assertRaisesRegex(SeamReferenceError, "guide-seam.*back.*missing seam path 'guide'"):
+        with self.assertRaisesRegex(
+            SeamReferenceError, "guide-seam.*back.*missing seam path 'guide'"
+        ):
             pair((pieces[0], replace(pieces[1], seam_paths=())))
 
     def test_seam_preview_preserves_the_picked_instance_and_checks_registration(self):
         path = Path((Line((0, 0), (12, 0)),))
         marks = (AlignmentMark("near", (3, 0)), AlignmentMark("far", (9, 0)))
-        pocket = replace(self.pocket, stitch_rows=(StitchRow("edge", path, pitch=3),), alignment_marks=marks)
-        pocket_1, pocket_2 = PatternInstance("pocket-1", "pocket"), PatternInstance("pocket-2", "pocket")
+        pocket = replace(
+            self.pocket, stitch_rows=(StitchRow("edge", path, pitch=3),), alignment_marks=marks
+        )
+        pocket_1, pocket_2 = (
+            PatternInstance("pocket-1", "pocket"),
+            PatternInstance("pocket-2", "pocket"),
+        )
         a = SeamPick(SavedSeamSpan(self.first, 0, 12))
         b = SeamPick(SavedSeamSpan(SeamRowReference("pocket-2", "pocket", "edge"), 0, 12))
         proposal = SeamProposal("pocket-seam", a, b, "overlap", "authored", False, 1e-9)
@@ -509,12 +639,17 @@ class SeamReferenceTests(unittest.TestCase):
             self.assertEqual(tuple(p.distance for p in result.first_pair), (0, b_first))
             self.assertEqual(tuple(p.distance for p in result.last_pair), (12, b_last))
             self.assertIsNone(result.registration)
-        with self.assertRaisesRegex(SeamReferenceError, "pocket-seam, Side B.*missing instance 'pocket-2'"):
+        with self.assertRaisesRegex(
+            SeamReferenceError, "pocket-seam, Side B.*missing instance 'pocket-2'"
+        ):
             preview_seam(result.proposal, (self.front, pocket_1), (pocket,))
         with self.assertRaisesRegex(SeamReferenceError, "pocket-seam, Side B.*'front'.*Side A"):
             preview_seam(replace(proposal, side_b=a), instances, (pocket,))
-        registered = replace(proposal, side_a=replace(a, registration_id="near"),
-                             side_b=replace(b, registration_id="far"))
+        registered = replace(
+            proposal,
+            side_a=replace(a, registration_id="near"),
+            side_b=replace(b, registration_id="far"),
+        )
         with self.assertRaisesRegex(SeamReferenceError, "Side A.*pair 2.*Side B.*pair 4"):
             preview_seam(registered, instances, (pocket,))
         reversed_proposal = replace(registered, reverse_second=True)
@@ -522,7 +657,9 @@ class SeamReferenceTests(unittest.TestCase):
         assert check is not None
         self.assertEqual((check.first_pair, check.second_pair), (2, 2))
         with self.assertRaisesRegex(SeamReferenceError, "Side B.*missing registration mark 'far'"):
-            preview_seam(reversed_proposal, instances, (replace(pocket, alignment_marks=marks[:1]),))
+            preview_seam(
+                reversed_proposal, instances, (replace(pocket, alignment_marks=marks[:1]),)
+            )
 
     def test_seam_preview_pairs_explicit_path_with_existing_row(self):
         path = Path((Line((0, 0), (12, 0)),))
@@ -530,11 +667,15 @@ class SeamReferenceTests(unittest.TestCase):
         back = replace(self.back, stitch_rows=(StitchRow("edge", path, pitch=4),))
         a = SeamPick(SavedPathSpan(SeamPathReference("front", "pocket", "guide"), 0, 12))
         b = SeamPick(SavedSeamSpan(self.second, 0, 12))
-        proposal = SeamProposal("mixed-seam", a, b, "edge", "include-both", False, 1e-9, stitch_count=4)
+        proposal = SeamProposal(
+            "mixed-seam", a, b, "edge", "include-both", False, 1e-9, stitch_count=4
+        )
         instances, pieces = (self.front, self.rear), (pocket, back)
         result = preview_seam(proposal, instances, pieces)
         for (left, right), x in zip(result.pairs, (0, 4, 8, 12), strict=True):
             self.assertAlmostEqual(left.distance, x, delta=1e-9)
             self.assertAlmostEqual(right.distance, x, delta=1e-9)
-        with self.assertRaisesRegex(SeamReferenceError, "mixed-seam.*Side B.*expected 5 manual stitch marks"):
+        with self.assertRaisesRegex(
+            SeamReferenceError, "mixed-seam.*Side B.*expected 5 manual stitch marks"
+        ):
             preview_seam(replace(proposal, stitch_count=5), instances, pieces)

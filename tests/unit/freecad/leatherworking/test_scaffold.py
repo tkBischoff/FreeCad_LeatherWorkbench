@@ -1,12 +1,11 @@
 import importlib
-from pathlib import Path
 import subprocess
 import sys
-from types import ModuleType, SimpleNamespace
 import unittest
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 from xml.etree import ElementTree
-
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -101,13 +100,9 @@ class ScaffoldTests(unittest.TestCase):
             create_command.Activated()
             self.assertEqual(factory_calls, [(app.ActiveDocument, source, None)])
             self.assertEqual(chosen, [created])
-            selected.append(
-                SimpleNamespace(Object=source, SubElementNames=["Face2"])
-            )
+            selected.append(SimpleNamespace(Object=source, SubElementNames=["Face2"]))
             create_command.Activated()
-            self.assertEqual(
-                factory_calls[-1], (app.ActiveDocument, source, "Face2")
-            )
+            self.assertEqual(factory_calls[-1], (app.ActiveDocument, source, "Face2"))
 
             command = commands[command_id]
             self.assertEqual(command.GetResources()["MenuText"], "Installation status")

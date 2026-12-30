@@ -8,8 +8,8 @@ from freecad.leatherworking.core.flex_equilibrium import _shell_fields
 
 def _candidate():
     import ngsolve as ng
-    from ngsolve.meshes import MakeStructured2DMesh
     import numpy as np
+    from ngsolve.meshes import MakeStructured2DMesh
     from scipy.sparse import coo_matrix
     from scipy.sparse.linalg import spsolve
 
@@ -21,10 +21,13 @@ def _section(ng, x):
 
 
 def _coupon(ng, mesh, rigidities, np, coo_matrix, spsolve):
-    space = ng.FESpace([
-        ng.H1(mesh, order=3) ** 3, ng.H1(mesh, order=3) ** 2,
-        *(ng.NumberSpace(mesh) for _ in range(7)),
-    ])
+    space = ng.FESpace(
+        [
+            ng.H1(mesh, order=3) ** 3,
+            ng.H1(mesh, order=3) ** 2,
+            *(ng.NumberSpace(mesh) for _ in range(7)),
+        ]
+    )
     u, parameters, lx, ly, lz, lat, bend, roll, end = space.TrialFunction()
     f, strain, curvature, shear = _shell_fields(ng, u, parameters)
     left, right = ng.Parameter(10), ng.Parameter(10)
@@ -35,26 +38,43 @@ def _coupon(ng, mesh, rigidities, np, coo_matrix, spsolve):
     form = ng.BilinearForm(space, symmetric=True)
     area = ng.dx(bonus_intorder=4)
     edges = ng.dx(element_boundary=True, bonus_intorder=4)
-    form += ng.Variation((
-        500 * (ng.InnerProduct(strain, strain) + shear * shear)
-        + d11 / 2 * ng.InnerProduct(curvature, curvature)
-    ) * area).Compile()
-    # Integral constraints remove only the global frame, not end-edge DOFs.
-    form += ng.Variation((
-        _section(ng, 0) * (
-            lx * u[0] + ly * u[1] + lz * u[2]
-            + lat * tangent[1] + bend * tangent[2] + roll * transverse[2]
+    form += ng.Variation(
+        (
+            500 * (ng.InnerProduct(strain, strain) + shear * shear)
+            + d11 / 2 * ng.InnerProduct(curvature, curvature)
         )
-        + _section(ng, 100) * end * (ng.sin(angle) * tangent[0] + ng.cos(angle) * tangent[2])
-    ) * edges).Compile()
+        * area
+    ).Compile()
+    # Integral constraints remove only the global frame, not end-edge DOFs.
+    form += ng.Variation(
+        (
+            _section(ng, 0)
+            * (
+                lx * u[0]
+                + ly * u[1]
+                + lz * u[2]
+                + lat * tangent[1]
+                + bend * tangent[2]
+                + roll * transverse[2]
+            )
+            + _section(ng, 100) * end * (ng.sin(angle) * tangent[0] + ng.cos(angle) * tangent[2])
+        )
+        * edges
+    ).Compile()
 
     solution = ng.GridFunction(space)
     s = ng.x / 100
     seed = s * angle
     radius = 100 / angle
-    solution.components[0].Set(ng.CF((
-        radius * ng.sin(seed) - ng.x, 0, radius * (ng.cos(seed) - 1) + 5 * s**2 * (1 - s)**3,
-    )))
+    solution.components[0].Set(
+        ng.CF(
+            (
+                radius * ng.sin(seed) - ng.x,
+                0,
+                radius * (ng.cos(seed) - 1) + 5 * s**2 * (1 - s) ** 3,
+            )
+        )
+    )
     solution.components[1].Set(ng.CF((ng.tan(seed / 2), 0)))
     residual = solution.vec.CreateVector()
     base = solution.vec.CreateVector()
@@ -70,21 +90,27 @@ def _coupon(ng, mesh, rigidities, np, coo_matrix, spsolve):
                 break
             form.AssembleLinearization(solution.vec)
             rows, cols, entries = form.mat.COO()
-            matrix = coo_matrix((np.asarray(entries), (np.asarray(rows), np.asarray(cols))),
-                                shape=(space.ndof, space.ndof)).tocsc()
+            matrix = coo_matrix(
+                (np.asarray(entries), (np.asarray(rows), np.asarray(cols))),
+                shape=(space.ndof, space.ndof),
+            ).tocsc()
             step = spsolve(matrix, errors)
             base.data = solution.vec
             previous = np.linalg.norm(errors)
             for exponent in range(15):
-                values[:] = base.FV().NumPy() - (0.5 ** exponent) * step
+                values[:] = base.FV().NumPy() - (0.5**exponent) * step
                 form.Apply(solution.vec, residual)
                 norm = np.linalg.norm(errors)
                 if norm < previous or (exponent == 0 and norm < 10):
                     break
             else:
-                raise RuntimeError(f"coupon line search stalled at D11 cap {cap}; residual {previous:.3g}")
+                raise RuntimeError(
+                    f"coupon line search stalled at D11 cap {cap}; residual {previous:.3g}"
+                )
         else:
-            raise RuntimeError(f"coupon Newton limit at D11 cap {cap}; residual {np.linalg.norm(errors, np.inf):.3g}")
+            raise RuntimeError(
+                f"coupon Newton limit at D11 cap {cap}; residual {np.linalg.norm(errors, np.inf):.3g}"
+            )
 
     u, parameters, *_ = solution.components
     f, *_ = _shell_fields(ng, u, parameters)
@@ -120,7 +146,9 @@ class NGSolveShellTrial(unittest.TestCase):
             _, strain, curvature, shear = _shell_fields(ng, displacement, director)
             for error in (strain[0, 0] - g11, strain[0, 1], strain[1, 1]):
                 self.assertLessEqual(ng.Integrate(error * error, mesh) ** 0.5, 1e-10)
-            self.assertLessEqual(ng.Integrate(ng.InnerProduct(curvature, curvature), mesh) ** 0.5, 1e-10)
+            self.assertLessEqual(
+                ng.Integrate(ng.InnerProduct(curvature, curvature), mesh) ** 0.5, 1e-10
+            )
             self.assertLessEqual(ng.Integrate(shear * shear, mesh) ** 0.5, 1e-10)
 
     def test_coupon_and_cylinder_refinement(self):
@@ -133,8 +161,12 @@ class NGSolveShellTrial(unittest.TestCase):
         rotations = {d: [] for d, _ in cases}
         energies = []
         for h in (5, 2.5, 1.25):
-            mesh = make_mesh(quads=True, nx=int(100 / h), ny=int(10 / h),
-                             mapping=lambda x, y: (100 * x, 10 * y - 5))
+            mesh = make_mesh(
+                quads=True,
+                nx=int(100 / h),
+                ny=int(10 / h),
+                mapping=lambda x, y: (100 * x, 10 * y - 5),
+            )
             displacement = ng.GridFunction(ng.H1(mesh, order=3) ** 3)
             director = ng.GridFunction(ng.H1(mesh, order=3) ** 2)
             angle = ng.x / 50
@@ -148,7 +180,10 @@ class NGSolveShellTrial(unittest.TestCase):
                 with self.subTest(h=h, d=d):
                     angles, residual = _coupon(ng, mesh, d, np, coo_matrix, spsolve)
                     rotations[d].append(angles)
-                    print(f"FL4 coupon h={h:g}, D11={d}: {angles}, residual={residual:.3g}", flush=True)
+                    print(
+                        f"FL4 coupon h={h:g}, D11={d}: {angles}, residual={residual:.3g}",
+                        flush=True,
+                    )
                     self.assertLessEqual(residual, 1e-7)
         self.assertAlmostEqual(energies[-1], 1.6, delta=0.032)
         self.assertLess(abs(energies[-1] - energies[-2]), 0.016)
@@ -156,6 +191,8 @@ class NGSolveShellTrial(unittest.TestCase):
             if len(rotations[d]) != 3:  # A mesh-level subtest already reported the failure.
                 continue
             with self.subTest(d=d):
-                for actual, previous, reference in zip(rotations[d][-1], rotations[d][-2], expected, strict=True):
+                for actual, previous, reference in zip(
+                    rotations[d][-1], rotations[d][-2], expected, strict=True
+                ):
                     self.assertAlmostEqual(actual, reference, delta=0.2)
                     self.assertLess(abs(actual - previous), 0.2)

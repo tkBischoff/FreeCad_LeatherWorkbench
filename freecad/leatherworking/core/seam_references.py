@@ -6,11 +6,24 @@ from typing import Literal
 
 from .paths import Point
 from .patterns import (
-    AlignmentMark, PatternInstance, PatternPiece, RowPunch, StitchRow, loop_travel_distance, resolve_instance_piece,
-    select_loop_punches, select_row_punches,
+    AlignmentMark,
+    PatternInstance,
+    PatternPiece,
+    RowPunch,
+    StitchRow,
+    loop_travel_distance,
+    resolve_instance_piece,
+    select_loop_punches,
+    select_row_punches,
 )
 from .seam_alignment import SeamOrientationCheck, check_seam_orientation
-from .stitches import SeamSpan, pair_seam_positions, sample_seam_positions, validate_paired_travel, validate_seam_lengths
+from .stitches import (
+    SeamSpan,
+    pair_seam_positions,
+    sample_seam_positions,
+    validate_paired_travel,
+    validate_seam_lengths,
+)
 
 
 class SeamReferenceError(ValueError):
@@ -46,8 +59,11 @@ def resolve_seam_rows(
 
 
 def _resolve_piece(
-    context: str, instance_id: str, piece_id: str,
-    instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+    context: str,
+    instance_id: str,
+    piece_id: str,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
 ) -> PatternPiece:
     try:
         return resolve_instance_piece(instance_id, piece_id, instances, pieces)[1]
@@ -56,12 +72,16 @@ def _resolve_piece(
 
 
 def _resolve_row(
-    context: str, reference: SeamRowReference, instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+    context: str,
+    reference: SeamRowReference,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
 ) -> StitchRow:
     piece = _resolve_piece(context, reference.instance_id, reference.piece_id, instances, pieces)
     return _unique(
         [row for row in piece.stitch_rows if row.mark_id == reference.row_id],
-        f"{context}: piece {reference.piece_id!r}", f"row {reference.row_id!r}",
+        f"{context}: piece {reference.piece_id!r}",
+        f"row {reference.row_id!r}",
     )
 
 
@@ -99,13 +119,21 @@ def _current_row_span(saved: SavedSeamSpan, row: StitchRow) -> ResolvedRowSpan:
     name = f"piece {saved.row.piece_id!r}, row {row.mark_id!r}"
     try:
         if saved.loop_direction is not None:
-            span = select_loop_punches(row, start=saved.start, end=saved.end, direction=saved.loop_direction)
+            span = select_loop_punches(
+                row, start=saved.start, end=saved.end, direction=saved.loop_direction
+            )
             return ResolvedRowSpan(
-                name, span.length, span.punches, row.path.length, saved.loop_direction == "positive",
+                name,
+                span.length,
+                span.punches,
+                row.path.length,
+                saved.loop_direction == "positive",
             )
         for endpoint in (saved.start, saved.end):
             if not 0 <= endpoint <= row.path.length:
-                raise ValueError(f"endpoint {endpoint:g} mm is outside the {row.path.length:g} mm path")
+                raise ValueError(
+                    f"endpoint {endpoint:g} mm is outside the {row.path.length:g} mm path"
+                )
         punches = select_row_punches(row, start=saved.start, end=saved.end)
         return ResolvedRowSpan(name, abs(saved.end - saved.start), punches)
     except ValueError as error:
@@ -120,14 +148,24 @@ class SavedRowPairing:
 
 
 def _pair_row_spans(
-    first: ResolvedRowSpan, second: ResolvedRowSpan, *, reverse_second: bool, tolerance: float,
+    first: ResolvedRowSpan,
+    second: ResolvedRowSpan,
+    *,
+    reverse_second: bool,
+    tolerance: float,
 ) -> SavedRowPairing:
     validate_seam_lengths(first.name, first.length, second.name, second.length, tolerance)
     if len(first.punches) != len(second.punches):
-        raise ValueError(f"Side B, {second.name}: expected {len(first.punches)} manual stitch marks")
+        raise ValueError(
+            f"Side B, {second.name}: expected {len(first.punches)} manual stitch marks"
+        )
     right = second.punches[::-1] if reverse_second else second.punches
-    validate_paired_travel(first.name, first.travel(), second.name, second.travel(reverse=reverse_second), tolerance)
-    return SavedRowPairing(first.length, second.length, tuple(zip(first.punches, right, strict=True)))
+    validate_paired_travel(
+        first.name, first.travel(), second.name, second.travel(reverse=reverse_second), tolerance
+    )
+    return SavedRowPairing(
+        first.length, second.length, tuple(zip(first.punches, right, strict=True))
+    )
 
 
 def pair_saved_row_punches(
@@ -144,8 +182,10 @@ def pair_saved_row_punches(
     first_row, second_row = resolve_seam_rows(seam_id, first.row, second.row, instances, pieces)
     try:
         return _pair_row_spans(
-            _current_row_span(first, first_row), _current_row_span(second, second_row),
-            reverse_second=reverse_second, tolerance=tolerance,
+            _current_row_span(first, first_row),
+            _current_row_span(second, second_row),
+            reverse_second=reverse_second,
+            tolerance=tolerance,
         )
     except ValueError as error:
         raise SeamReferenceError(f"{seam_id}: {error}") from error
@@ -163,7 +203,13 @@ def pair_saved_seam(
 ) -> tuple[tuple[Point, Point], ...]:
     """Revalidate both saved spans against current rows, retaining existing punches."""
     pairing = pair_saved_row_punches(
-        seam_id, first, second, instances, pieces, reverse_second=reverse_second, tolerance=tolerance,
+        seam_id,
+        first,
+        second,
+        instances,
+        pieces,
+        reverse_second=reverse_second,
+        tolerance=tolerance,
     )
     return tuple((a.point, b.point) for a, b in pairing.pairs)
 
@@ -200,14 +246,18 @@ class SavedPathPairing:
 
 
 def _resolve_path_span(
-    context: str, saved: SavedPathSpan, instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+    context: str,
+    saved: SavedPathSpan,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
 ) -> SeamSpan:
     ref = saved.path
     piece = _resolve_piece(context, ref.instance_id, ref.piece_id, instances, pieces)
     name = f"piece {ref.piece_id!r}, path {ref.path_id!r}"
     named = _unique(
         [item for item in piece.seam_paths if item.path_id == ref.path_id],
-        f"{context}: piece {ref.piece_id!r}", f"seam path {ref.path_id!r}",
+        f"{context}: piece {ref.piece_id!r}",
+        f"seam path {ref.path_id!r}",
     )
     try:
         return SeamSpan(name, named.path, saved.start, saved.end)
@@ -216,22 +266,43 @@ def _resolve_path_span(
 
 
 def _pair_path_spans(
-    first: SeamSpan, second: SeamSpan, *, stitch_count: int, reverse_second: bool, tolerance: float,
+    first: SeamSpan,
+    second: SeamSpan,
+    *,
+    stitch_count: int,
+    reverse_second: bool,
+    tolerance: float,
 ) -> SavedPathPairing:
     distances = pair_seam_positions(
-        first, second, stitch_count=stitch_count, reverse_second=reverse_second, tolerance=tolerance,
+        first,
+        second,
+        stitch_count=stitch_count,
+        reverse_second=reverse_second,
+        tolerance=tolerance,
     )
     return SavedPathPairing(
-        first.length, second.length,
-        tuple((PathPosition(a, first.path.point_at_distance(a)), PathPosition(b, second.path.point_at_distance(b)))
-              for a, b in distances),
+        first.length,
+        second.length,
+        tuple(
+            (
+                PathPosition(a, first.path.point_at_distance(a)),
+                PathPosition(b, second.path.point_at_distance(b)),
+            )
+            for a, b in distances
+        ),
     )
 
 
 def pair_saved_path_spans(
-    seam_id: str, first: SavedPathSpan, second: SavedPathSpan,
-    instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
-    *, stitch_count: int, reverse_second: bool, tolerance: float,
+    seam_id: str,
+    first: SavedPathSpan,
+    second: SavedPathSpan,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
+    *,
+    stitch_count: int,
+    reverse_second: bool,
+    tolerance: float,
 ) -> SavedPathPairing:
     """Revalidate named path intervals and sample preview correspondences only."""
     if not seam_id.strip():
@@ -239,7 +310,9 @@ def pair_saved_path_spans(
     a = _resolve_path_span(seam_id, first, instances, pieces)
     b = _resolve_path_span(seam_id, second, instances, pieces)
     try:
-        return _pair_path_spans(a, b, stitch_count=stitch_count, reverse_second=reverse_second, tolerance=tolerance)
+        return _pair_path_spans(
+            a, b, stitch_count=stitch_count, reverse_second=reverse_second, tolerance=tolerance
+        )
     except ValueError as error:
         raise SeamReferenceError(f"{seam_id}: {error}") from error
 
@@ -287,7 +360,9 @@ class SeamPreview:
 
 
 def preview_seam(
-    proposal: SeamProposal, instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+    proposal: SeamProposal,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
 ) -> SeamPreview:
     """Validate the same proposal for display and acceptance; neither step alters a pattern."""
     seam_id = proposal.seam_id
@@ -298,7 +373,9 @@ def preview_seam(
     if type(proposal.reverse_second) is not bool:
         raise SeamReferenceError(f"{seam_id}: Side B reversal must be a boolean")
 
-    def resolve(pick: SeamPick, label: str) -> tuple[str, ResolvedRowSpan | SeamSpan, AlignmentMark | None]:
+    def resolve(
+        pick: SeamPick, label: str
+    ) -> tuple[str, ResolvedRowSpan | SeamSpan, AlignmentMark | None]:
         context = f"{seam_id}, Side {label}"
         saved = pick.span
         ref: SeamRowReference | SeamPathReference
@@ -318,16 +395,21 @@ def preview_seam(
             piece = _resolve_piece(context, ref.instance_id, ref.piece_id, instances, pieces)
             mark = _unique(
                 [item for item in piece.alignment_marks if item.mark_id == pick.registration_id],
-                context, f"registration mark {pick.registration_id!r}",
+                context,
+                f"registration mark {pick.registration_id!r}",
             )
         return ref.instance_id, span, mark
 
     instance_a, a, mark_a = resolve(proposal.side_a, "A")
     instance_b, b, mark_b = resolve(proposal.side_b, "B")
     if instance_a == instance_b:
-        raise SeamReferenceError(f"{seam_id}, Side B: instance {instance_b!r} is already picked on Side A")
+        raise SeamReferenceError(
+            f"{seam_id}, Side B: instance {instance_b!r} is already picked on Side A"
+        )
     if (mark_a is None) != (mark_b is None):
-        raise SeamReferenceError(f"{seam_id}, Side {'A' if mark_a is None else 'B'}: select a registration mark")
+        raise SeamReferenceError(
+            f"{seam_id}, Side {'A' if mark_a is None else 'B'}: select a registration mark"
+        )
 
     reverse, tolerance, count = proposal.reverse_second, proposal.tolerance, proposal.stitch_count
     pairs: tuple[tuple[PreviewPosition, PreviewPosition], ...]
@@ -340,16 +422,23 @@ def preview_seam(
             if proposal.endpoint_policy != "include-both" or count is None:
                 raise ValueError("path spans require both endpoints and a shared stitch count")
             if isinstance(a, SeamSpan) and isinstance(b, SeamSpan):
-                pairs = _pair_path_spans(a, b, stitch_count=count, reverse_second=reverse, tolerance=tolerance).pairs
+                pairs = _pair_path_spans(
+                    a, b, stitch_count=count, reverse_second=reverse, tolerance=tolerance
+                ).pairs
             else:
-                pairs = _pair_mixed_spans(a, b, count=count, reverse_second=reverse, tolerance=tolerance)
+                pairs = _pair_mixed_spans(
+                    a, b, count=count, reverse_second=reverse, tolerance=tolerance
+                )
     except ValueError as error:
         raise SeamReferenceError(f"{seam_id}: {error}") from error
 
     marks = (mark_a, mark_b) if mark_a is not None and mark_b is not None else None
     try:
         registration = check_seam_orientation(
-            seam_id, tuple((left.point, right.point) for left, right in pairs), registration=marks, tolerance=tolerance,
+            seam_id,
+            tuple((left.point, right.point) for left, right in pairs),
+            registration=marks,
+            tolerance=tolerance,
         )
     except ValueError as error:
         raise SeamReferenceError(str(error)) from error
@@ -362,11 +451,17 @@ def preview_seam(
 
 
 def _pair_mixed_spans(
-    first: ResolvedRowSpan | SeamSpan, second: ResolvedRowSpan | SeamSpan,
-    *, count: int, reverse_second: bool, tolerance: float,
+    first: ResolvedRowSpan | SeamSpan,
+    second: ResolvedRowSpan | SeamSpan,
+    *,
+    count: int,
+    reverse_second: bool,
+    tolerance: float,
 ) -> tuple[tuple[PreviewPosition, PreviewPosition], ...]:
     def positions(
-        span: ResolvedRowSpan | SeamSpan, label: str, reverse: bool,
+        span: ResolvedRowSpan | SeamSpan,
+        label: str,
+        reverse: bool,
     ) -> tuple[tuple[PreviewPosition, ...], tuple[float, ...]]:
         if isinstance(span, ResolvedRowSpan):
             if len(span.punches) != count:
@@ -376,7 +471,10 @@ def _pair_mixed_spans(
         if reverse:
             distances = distances[::-1]
         return (
-            tuple(PathPosition(distance, span.path.point_at_distance(distance)) for distance in distances),
+            tuple(
+                PathPosition(distance, span.path.point_at_distance(distance))
+                for distance in distances
+            ),
             tuple(abs(distance - distances[0]) for distance in distances),
         )
 

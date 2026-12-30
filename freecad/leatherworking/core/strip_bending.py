@@ -1,7 +1,7 @@
 """Pure bending of two tangent-continuous strips; not a seam model."""
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -11,7 +11,10 @@ class StripBend:
 
 
 def bend_two_strips(
-    lengths: tuple[float, float], rigidities: tuple[float, float], *, rotation: float,
+    lengths: tuple[float, float],
+    rigidities: tuple[float, float],
+    *,
+    rotation: float,
 ) -> StripBend:
     """Split an end rotation (rad) with no transverse loads or end translation constraints.
 

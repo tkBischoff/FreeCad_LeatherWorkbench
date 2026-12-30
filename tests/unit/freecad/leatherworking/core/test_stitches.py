@@ -48,10 +48,13 @@ class StitchRowTests(unittest.TestCase):
             for start, end in ((left, right), (right, left)):
                 with self.subTest(length=length, start=start, end=end):
                     self.assertStitchPoints(
-                        sample_stitch_row(path, pitch=3, start_inset=start, end_inset=end), [(start, 0)],
+                        sample_stitch_row(path, pitch=3, start_inset=start, end_inset=end),
+                        [(start, 0)],
                     )
                     with self.assertRaisesRegex(ValueError, "insets must not exceed"):
-                        sample_stitch_row(path, pitch=3, start_inset=start, end_inset=end + 0.000001)
+                        sample_stitch_row(
+                            path, pitch=3, start_inset=start, end_inset=end + 0.000001
+                        )
 
     def test_invalid_pitch_and_insets(self):
         path = Path((Line((0, 0), (12, 0)),))

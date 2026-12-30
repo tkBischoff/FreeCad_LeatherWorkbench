@@ -9,15 +9,21 @@ class FlexibleMeshTests(unittest.TestCase):
         vertices = ((0, 0), (10, 0), (0, 10))
         instance = PatternInstance("front", "panel")
         coarse = MeshedPanel(instance, RestMesh(vertices, ((0, 1, 2),), "grain"))
-        fine = MeshedPanel(instance, RestMesh(
-            (*vertices, (5, 0), (5, 5), (0, 5)),
-            ((0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)), "grain",
-        ))
+        fine = MeshedPanel(
+            instance,
+            RestMesh(
+                (*vertices, (5, 0), (5, 5), (0, 5)),
+                ((0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)),
+                "grain",
+            ),
+        )
         landmark = coarse.bind("datum", (2, 3))
         for actual, expected in zip(landmark.weights, (0.5, 0.2, 0.3)):
             self.assertAlmostEqual(actual, expected, delta=1e-9)
         for panel in (coarse, fine):
-            deformed = DeformedPanel(panel, tuple((x + 4, y - 2, 7) for x, y in panel.mesh.vertices))
+            deformed = DeformedPanel(
+                panel, tuple((x + 4, y - 2, 7) for x, y in panel.mesh.vertices)
+            )
             for actual, expected in zip(deformed.sample(panel.bind("datum", (2, 3))), (6, 1, 7)):
                 self.assertAlmostEqual(actual, expected, delta=1e-9)
         with self.assertRaisesRegex(ValueError, "rebind"):
@@ -35,9 +41,20 @@ class FlexibleMeshTests(unittest.TestCase):
 
     def test_cutout_material_binding_and_invalid_meshes(self):
         vertices = ((0, 0), (10, 0), (10, 10), (0, 10), (4, 4), (6, 4), (6, 6), (4, 6))
-        triangles = ((0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5),
-                     (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7))
-        panel = MeshedPanel(PatternInstance("front", "panel"), RestMesh(vertices, triangles, "grain", ((4, 5, 6, 7),)))
+        triangles = (
+            (0, 1, 5),
+            (0, 5, 4),
+            (1, 2, 6),
+            (1, 6, 5),
+            (2, 3, 7),
+            (2, 7, 6),
+            (3, 0, 4),
+            (3, 4, 7),
+        )
+        panel = MeshedPanel(
+            PatternInstance("front", "panel"),
+            RestMesh(vertices, triangles, "grain", ((4, 5, 6, 7),)),
+        )
         RestMesh(vertices, triangles, "grain", ((7, 6, 5, 4),))
         for outer in ((0, 1, 2, 3), (3, 2, 1, 0)):
             with self.subTest(outer=outer), self.assertRaisesRegex(ValueError, "enclose a hole"):

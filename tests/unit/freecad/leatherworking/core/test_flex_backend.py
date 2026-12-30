@@ -7,7 +7,7 @@ class NGSolveKinematicsTests(unittest.TestCase):
     def test_affine_fields_on_triangular_mesh(self):
         try:
             from netgen.geom2d import unit_square
-            from ngsolve import GridFunction, H1, Integrate, Mesh, grad, x, y
+            from ngsolve import H1, GridFunction, Integrate, Mesh, grad, x, y
         except ModuleNotFoundError as error:
             if error.name not in ("ngsolve", "netgen"):
                 raise
@@ -44,7 +44,9 @@ class IPCContactFeasibilityTests(unittest.TestCase):
             self.skipTest("Optional FL4 IPC Toolkit is not installed")
         import numpy as np
 
-        start = np.array(((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 2), (1, 0, 2), (0, 1, 2)), dtype=float)
+        start = np.array(
+            ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 2), (1, 0, 2), (0, 1, 2)), dtype=float
+        )
         faces = np.array(((0, 1, 2), (3, 4, 5)), dtype=np.int32)
         mesh = ipctk.CollisionMesh(start, ipctk.edges(faces), faces)
         crossed, separated = start.copy(), start.copy()

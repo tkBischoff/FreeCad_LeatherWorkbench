@@ -1,9 +1,9 @@
 """Rigid placement for straight seams and gap inspection for placed seams."""
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import groupby
-import math
 
 from .paths import Point
 from .patterns import AlignmentMark
@@ -28,7 +28,9 @@ class StraightSeam:
         x1, y1, z1 = self.end
         direction = (x1 - x0, y1 - y0, z1 - z0)
         frame = Frame(self.start, direction, self.normal)
-        cosine = sum((component / length) * normal for component, normal in zip(direction, frame.z_axis))
+        cosine = sum(
+            (component / length) * normal for component, normal in zip(direction, frame.z_axis)
+        )
         if abs(cosine) > 1e-12:
             raise ValueError("Seam face normal must be perpendicular to the span")
         object.__setattr__(self, "length", length)
@@ -131,7 +133,9 @@ class PunchGapRun:
 def summarize_punch_gaps(checks: Sequence[PunchPairCheck]) -> tuple[PunchGapRun, ...]:
     """Report one-based failing runs in original seam order."""
     runs = []
-    for outside, group in groupby(enumerate(checks, start=1), key=lambda entry: entry[1].outside_tolerance):
+    for outside, group in groupby(
+        enumerate(checks, start=1), key=lambda entry: entry[1].outside_tolerance
+    ):
         if outside:
             failures = list(group)
             worst_index, worst = max(failures, key=lambda entry: entry[1].gap)
@@ -169,12 +173,15 @@ def check_seam_orientation(
 
     def pair_number(mark: AlignmentMark, side: int) -> int:
         matches = [
-            index for index, pair in enumerate(pairs, start=1)
+            index
+            for index, pair in enumerate(pairs, start=1)
             if math.dist(pair[side], mark.center) <= tolerance
         ]
         if len(matches) != 1:
             problem = "no punch" if not matches else "more than one punch"
-            raise ValueError(f"{seam_id}, Side {'AB'[side]}: registration mark {mark.mark_id!r} matches {problem}")
+            raise ValueError(
+                f"{seam_id}, Side {'AB'[side]}: registration mark {mark.mark_id!r} matches {problem}"
+            )
         return matches[0]
 
     first, second = registration

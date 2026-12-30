@@ -29,7 +29,8 @@ class TileLayoutTests(unittest.TestCase):
 
     def test_two_axis_grid_has_shared_overlaps_and_clips_partial_tiles(self):
         grid = layout_tiles(
-            Rect(-20, -30, 310, 420), PaperSize.A4,
+            Rect(-20, -30, 310, 420),
+            PaperSize.A4,
             margins=Insets(left=10, bottom=10, right=10, top=10),
             guides=Insets(left=5, bottom=5, right=5, top=5),
             overlap=10,
@@ -39,8 +40,12 @@ class TileLayoutTests(unittest.TestCase):
         for tile, position, clip, mapped_point in zip(
             grid.tiles,
             ((1, 1, 1), (2, 1, 2), (3, 2, 1), (4, 2, 2)),
-            ((-20, 153, 160, 420), (150, 153, 310, 420),
-             (-20, -30, 160, 163), (150, -30, 310, 163)),
+            (
+                (-20, 153, 160, 420),
+                (150, 153, 310, 420),
+                (-20, -30, 160, 163),
+                (150, -30, 310, 163),
+            ),
             ((190, 20), (20, 20), (190, 277), (20, 277)),
         ):
             self.assertEqual((tile.number, tile.row, tile.column), position)
@@ -64,7 +69,11 @@ class TileLayoutTests(unittest.TestCase):
                 with self.subTest(paper=paper, excess=excess):
                     edge = width + excess
                     grid = layout_tiles(
-                        Rect(0, 0, edge, 40), paper, margins=margins, guides=guides, overlap=10.1,
+                        Rect(0, 0, edge, 40),
+                        paper,
+                        margins=margins,
+                        guides=guides,
+                        overlap=10.1,
                     )
                     self.assertEqual(len(grid.tiles), count + bool(excess))
                     last, preceding = grid.tiles[-1].source_clip, grid.tiles[-2].source_clip
@@ -73,7 +82,10 @@ class TileLayoutTests(unittest.TestCase):
 
     def test_invalid_source_bounds(self):
         for bounds in (
-            (0, 0, 0, 5), (0, 4, 5, 0), (0, 0, math.inf, 5), (math.nan, 0, 5, 5),
+            (0, 0, 0, 5),
+            (0, 4, 5, 0),
+            (0, 0, math.inf, 5),
+            (math.nan, 0, 5, 5),
         ):
             with self.subTest(bounds=bounds), self.assertRaises(ValueError):
                 layout_tiles(Rect(*bounds), PaperSize.A4)

@@ -1,6 +1,6 @@
-from dataclasses import replace
 import math
 import unittest
+from dataclasses import replace
 
 from freecad.leatherworking.core.fold_preview import FoldHinge, place_fold_regions
 from freecad.leatherworking.core.paths import Line
@@ -73,7 +73,10 @@ class FoldTests(unittest.TestCase):
             self.assertPoint(folded["end"].pose.apply_point(hinge), (x, 0, 10))
 
         translated = RigidTransform(Frame((3, 4, 5), (1, 0, 0), (0, 0, 1)))
-        for anchor, middle, tip in ((identity, (2, 0, 5), (2, 0, 15)), (translated, (5, 4, 10), (5, 4, 20))):
+        for anchor, middle, tip in (
+            (identity, (2, 0, 5), (2, 0, 15)),
+            (translated, (5, 4, 10), (5, 4, 20)),
+        ):
             with self.subTest(anchor=anchor):
                 placed = place_fold_regions(
                     regions, (replace(second, angle=0), first), anchor_id="base", anchor=anchor

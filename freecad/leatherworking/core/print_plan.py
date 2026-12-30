@@ -1,13 +1,12 @@
 """Page instructions in millimetres, independent of the PDF renderer."""
 
+import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
-import math
 
 from .paths import Arc, Line, Point
 from .patterns import Face, PatternPiece
 from .tile_layout import Insets, PaperSize, Rect, Tile, TileGrid, layout_tiles, printable_area
-
 
 _GUIDES = Insets(left=6, bottom=6, right=6, top=14)
 _GUIDE_OFFSET = 3
@@ -42,7 +41,9 @@ class PrintPiece:
     def from_pattern(cls, piece: PatternPiece) -> "PrintPiece":
         """Derive millimetre bounds and labels from the flat printable geometry."""
         paths = (
-            piece.outline, *piece.cutouts, *(row.path for row in piece.stitch_rows),
+            piece.outline,
+            *piece.cutouts,
+            *(row.path for row in piece.stitch_rows),
             *(zone.region for zone in piece.glue_zones),
         )
         points = [
@@ -50,7 +51,10 @@ class PrintPiece:
         ]
         points.extend(point for fold in piece.folds for point in _extrema(fold.line))
         points.extend(
-            point for row in piece.stitch_rows for hole in row.cut_holes() for point in _extrema(hole)
+            point
+            for row in piece.stitch_rows
+            for hole in row.cut_holes()
+            for point in _extrema(hole)
         )
         for mark in piece.alignment_marks:
             x, y = mark.center
@@ -63,8 +67,13 @@ class PrintPiece:
         except ValueError as error:
             raise ValueError(f"{metadata.name}: {error}") from error
         return cls(
-            metadata.name, bounds, metadata.quantity, metadata.mirrored, metadata.piece_id,
-            metadata.face, pattern=piece,
+            metadata.name,
+            bounds,
+            metadata.quantity,
+            metadata.mirrored,
+            metadata.piece_id,
+            metadata.face,
+            pattern=piece,
         )
 
 
@@ -179,8 +188,12 @@ def build_print_plan(
         for tile in grid.tiles:
             pages.append(
                 TilePage(
-                    len(pages) + 2, _tile_id(piece_number, tile), piece, tile,
-                    label_box, tuple(joins[tile.number]),
+                    len(pages) + 2,
+                    _tile_id(piece_number, tile),
+                    piece,
+                    tile,
+                    label_box,
+                    tuple(joins[tile.number]),
                 )
             )
     return PrintPlan(paper, printable, calibration, tuple(pages))
@@ -212,7 +225,9 @@ def _calibration_page(printable: Rect) -> CalibrationPage:
     if printable.width < _CALIBRATION_SIZE or printable.height < (
         _CALIBRATION_SIZE + 2 * _LABEL_HEIGHT + _MIN_NOTES_HEIGHT
     ):
-        raise ValueError("Printable area is too small for the 100 x 100 mm calibration page and notes")
+        raise ValueError(
+            "Printable area is too small for the 100 x 100 mm calibration page and notes"
+        )
     left = printable.x_min + (printable.width - _CALIBRATION_SIZE) / 2
     top = printable.y_max - _LABEL_HEIGHT
     square = Rect(left, top - _CALIBRATION_SIZE, left + _CALIBRATION_SIZE, top)
@@ -260,10 +275,14 @@ def _grid_joins(grid: TileGrid, piece_number: int) -> dict[int, list[JoinGuides]
                 low, high = tile.source_clip.y_min, neighbor.source_clip.y_max
             axis = low + (high - low) / 2
             guides[tile.number].append(
-                _join_guides(tile, neighbor, piece_number, grid.viewport, axis, horizontal, trim=False)
+                _join_guides(
+                    tile, neighbor, piece_number, grid.viewport, axis, horizontal, trim=False
+                )
             )
             guides[neighbor.number].append(
-                _join_guides(neighbor, tile, piece_number, grid.viewport, axis, horizontal, trim=True)
+                _join_guides(
+                    neighbor, tile, piece_number, grid.viewport, axis, horizontal, trim=True
+                )
             )
     return guides
 

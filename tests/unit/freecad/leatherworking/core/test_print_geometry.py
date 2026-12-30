@@ -4,7 +4,14 @@ from dataclasses import replace
 
 from freecad.leatherworking.core.paths import Arc, Line, Path
 from freecad.leatherworking.core.patterns import (
-    AlignmentMark, FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
+    AlignmentMark,
+    FoldLine,
+    GlueZone,
+    PatternInstance,
+    PatternMetadata,
+    PatternPiece,
+    StitchRow,
+    pair_stitch_rows,
 )
 from freecad.leatherworking.core.print_geometry import map_pattern_tiles, map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
@@ -21,7 +28,9 @@ def example_piece():
         PatternMetadata("body", "Body", face="grain", thickness=1, mirrored=True),
         rectangle(0, 0, 250, 80),
         cutouts=(Path((Arc((173, 40), 4, 0, math.tau),)),),
-        stitch_rows=(StitchRow("stitch", Path((Arc((173, 50), 4, 0, -math.pi / 2),)), pitch=math.pi),),
+        stitch_rows=(
+            StitchRow("stitch", Path((Arc((173, 50), 4, 0, -math.pi / 2),)), pitch=math.pi),
+        ),
         folds=(FoldLine("fold", Line((170, 20), (176, 20))),),
         glue_zones=(GlueZone("glue", rectangle(170, 25, 4, 2), "flesh"),),
     )
@@ -30,9 +39,7 @@ def example_piece():
 class PrintGeometryTests(unittest.TestCase):
     def setUp(self):
         self.piece = example_piece()
-        plan = build_print_plan(
-            (PrintPiece.from_pattern(self.piece),), PaperSize.A4
-        )
+        plan = build_print_plan((PrintPiece.from_pattern(self.piece),), PaperSize.A4)
         self.tiles = tuple(page.tile for page in plan.tiles)
         self.pages = tuple(map_tile_geometry(self.piece, tile) for tile in self.tiles)
 
@@ -54,17 +61,22 @@ class PrintGeometryTests(unittest.TestCase):
                     (bounds.x_min, bounds.y_min, bounds.x_max, bounds.y_max), (-10, 0, 10, 10)
                 )
                 (page,) = build_print_plan((print_piece,), PaperSize.A4).tiles
-                self.assertEqual(page.label, "P1-R1-C1 | Page 2 | Pocket (mirrored) | Face: grain | Cut 2")
+                self.assertEqual(
+                    page.label, "P1-R1-C1 | Page 2 | Pocket (mirrored) | Face: grain | Cut 2"
+                )
                 mapped_arc = map_tile_geometry(piece, page.tile).outline.segments[0]
                 self.assertIsInstance(mapped_arc, Arc)
                 self.assertCoordinates(mapped_arc.center, (26, 263))
                 dx, dy = page.tile.translation
                 expected_x = 10 if sweep > 0 else -10
-                self.assertCoordinates((mapped_arc.start[0] - dx, mapped_arc.start[1] - dy), (expected_x, 0))
+                self.assertCoordinates(
+                    (mapped_arc.start[0] - dx, mapped_arc.start[1] - dy), (expected_x, 0)
+                )
 
     def test_print_bounds_include_all_printable_layers(self):
         piece = PatternPiece(
-            self.piece.metadata, rectangle(0, 0, 20, 10),
+            self.piece.metadata,
+            rectangle(0, 0, 20, 10),
             cutouts=(Path((Arc((10, 0), 2, 0, -math.tau),)),),
             stitch_rows=(StitchRow("row", Path((Line((19, 4), (23, 4)),)), pitch=2),),
             folds=(FoldLine("fold", Line((0, 0), (-1, 5))),),
@@ -98,11 +110,14 @@ class PrintGeometryTests(unittest.TestCase):
             (row,) = page.stitch_rows
             (stitch,) = row.path.segments
             for segment, center, sweep in (
-                (cutout, cutout_center, math.tau), (stitch, stitch_center, -math.pi / 2),
+                (cutout, cutout_center, math.tau),
+                (stitch, stitch_center, -math.pi / 2),
             ):
                 self.assertIsInstance(segment, Arc)
                 self.assertCoordinates(segment.center, center)
-                self.assertEqual((segment.radius, segment.start_angle, segment.sweep), (4, 0, sweep))
+                self.assertEqual(
+                    (segment.radius, segment.start_angle, segment.sweep), (4, 0, sweep)
+                )
             self.assertEqual(row.mark_id, "stitch")
             for (x, y), source in zip(row.punches, punches, strict=True):
                 self.assertCoordinates((x - tx, y - 193), source)
@@ -121,13 +136,15 @@ class PrintGeometryTests(unittest.TestCase):
         self.assertCoordinates(self.piece.glue_zones[0].region.segments[0].start, (170, 25))
 
     def test_optional_glue_only_changes_adhesive_instructions(self):
-        source_zone, = self.piece.glue_zones
+        (source_zone,) = self.piece.glue_zones
         for tile, source_page, x in zip(self.tiles, self.pages, (186, 18), strict=True):
             enabled = map_tile_geometry(self.piece, tile, include_glue=True)
             disabled = map_tile_geometry(self.piece, tile, include_glue=False)
             self.assertEqual(enabled, source_page)
             (zone,) = enabled.glue_zones
-            self.assertEqual((zone.mark_id, zone.face, enabled.glue_label), ("glue", "flesh", "GLUE"))
+            self.assertEqual(
+                (zone.mark_id, zone.face, enabled.glue_label), ("glue", "flesh", "GLUE")
+            )
             self.assertCoordinates(zone.region.segments[0].start, (x, 218))
             self.assertIsNone(disabled.glue_label)
             self.assertEqual(disabled, replace(enabled, glue_zones=()))
@@ -148,7 +165,8 @@ class PrintGeometryTests(unittest.TestCase):
 
     def test_print_bounds_include_both_arms_of_alignment_cross(self):
         piece = PatternPiece(
-            self.piece.metadata, rectangle(0, 0, 20, 10),
+            self.piece.metadata,
+            rectangle(0, 0, 20, 10),
             alignment_marks=(AlignmentMark("corner", (20, 10), half_size=2),),
         )
         self.assertEqual(PrintPiece.from_pattern(piece).bounds, Rect(0, 0, 22, 12))
@@ -157,7 +175,10 @@ class PrintGeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate mark_id 'fold'"):
             replace(self.piece, alignment_marks=(AlignmentMark("fold", (173, 40)),))
         for center, size in (((math.nan, 40), 1), ((173, 40), 0), ((173, 40), math.inf)):
-            with self.subTest(center=center, size=size), self.assertRaisesRegex(ValueError, "datum"):
+            with (
+                self.subTest(center=center, size=size),
+                self.assertRaisesRegex(ValueError, "datum"),
+            ):
                 AlignmentMark("datum", center, half_size=size)
 
     def test_round_cut_holes_replace_dots_but_keep_row_centres(self):
@@ -189,23 +210,30 @@ class PrintGeometryTests(unittest.TestCase):
             (((2, 0), (2, 0)), ((6, 0), (6, 0))),
         )
         for diameter in (0, -1, math.inf, math.nan):
-            with self.subTest(diameter=diameter), self.assertRaisesRegex(ValueError, "edge.*diameter"):
+            with (
+                self.subTest(diameter=diameter),
+                self.assertRaisesRegex(ValueError, "edge.*diameter"),
+            ):
                 replace(dots, hole_diameter=diameter)
 
     def test_equal_display_names_and_bounds_do_not_mix_tile_geometry(self):
         first = PatternPiece(
-            PatternMetadata("A", "Pocket", "grain", 1, quantity=2), rectangle(0, 0, 20, 10),
+            PatternMetadata("A", "Pocket", "grain", 1, quantity=2),
+            rectangle(0, 0, 20, 10),
             cutouts=(Path((Arc((5, 5), 1, 0, math.tau),)),),
         )
         second = replace(
-            first, metadata=replace(first.metadata, piece_id="B"),
+            first,
+            metadata=replace(first.metadata, piece_id="B"),
             cutouts=(Path((Arc((15, 5), 1, 0, math.tau),)),),
         )
         instances = tuple(PatternInstance(f"preview-{index}", "A") for index in range(3))
         selections = PrintPiece.from_pattern(second), PrintPiece.from_pattern(first)
         plan = build_print_plan(selections, PaperSize.A4)
-        self.assertEqual([(page.tile_id, page.piece.piece_id) for page in plan.tiles],
-                         [("P1-R1-C1", "B"), ("P2-R1-C1", instances[0].piece_id)])
+        self.assertEqual(
+            [(page.tile_id, page.piece.piece_id) for page in plan.tiles],
+            [("P1-R1-C1", "B"), ("P2-R1-C1", instances[0].piece_id)],
+        )
         self.assertEqual(plan.tiles[1].label, "P2-R1-C1 | Page 3 | Pocket | Face: grain | Cut 2")
         mapped = map_pattern_tiles(plan, (first, second))
         for geometry, expected in zip(mapped, ((31, 268), (21, 268)), strict=True):
@@ -221,16 +249,23 @@ class PrintGeometryTests(unittest.TestCase):
             build_print_plan((selections[0], selections[0]), PaperSize.A4)
 
     def test_pattern_edits_require_rebuilding_the_print_plan(self):
-        piece = PatternPiece(PatternMetadata("pocket", "Pocket", "grain", 1), rectangle(0, 0, 20, 10))
+        piece = PatternPiece(
+            PatternMetadata("pocket", "Pocket", "grain", 1), rectangle(0, 0, 20, 10)
+        )
         plan = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4)
         resized = replace(piece, outline=rectangle(0, 0, 30, 10))
         relabeled = replace(piece, metadata=replace(piece.metadata, quantity=2))
         cutout = Path((Arc((10, 5), 1, 0, math.tau),))
         for edited in (resized, relabeled, replace(piece, cutouts=(cutout,))):
-            with self.subTest(edited=edited), self.assertRaisesRegex(ValueError, "P1-R1-C1:.*stale.*pocket"):
+            with (
+                self.subTest(edited=edited),
+                self.assertRaisesRegex(ValueError, "P1-R1-C1:.*stale.*pocket"),
+            ):
                 map_pattern_tiles(plan, (edited,))
 
-        self.assertEqual(map_pattern_tiles(plan, (replace(piece),)), map_pattern_tiles(plan, (piece,)))
+        self.assertEqual(
+            map_pattern_tiles(plan, (replace(piece),)), map_pattern_tiles(plan, (piece,))
+        )
         updated = replace(resized, metadata=relabeled.metadata)
         rebuilt = build_print_plan((PrintPiece.from_pattern(updated),), PaperSize.A4)
         (geometry,) = map_pattern_tiles(rebuilt, (updated,))
@@ -241,13 +276,16 @@ class PrintGeometryTests(unittest.TestCase):
         a, b, c = (0, 0), (20, 0), (0, 10)
         outline = Path((Line(a, b), Line(b, c), Line(c, a)))
         for face, mirrored, name in (
-            ("grain", False, "Pocket"), ("flesh", False, "Pocket"),
-            ("grain", True, "Pocket (mirrored)"), ("flesh", True, "Pocket (mirrored)"),
+            ("grain", False, "Pocket"),
+            ("flesh", False, "Pocket"),
+            ("grain", True, "Pocket (mirrored)"),
+            ("flesh", True, "Pocket (mirrored)"),
         ):
             with self.subTest(face=face, mirrored=mirrored):
                 piece = PatternPiece(
                     PatternMetadata("pocket", "Pocket", face, 1, mirrored=mirrored),
-                    outline, alignment_marks=(AlignmentMark("datum", (2, 7)),),
+                    outline,
+                    alignment_marks=(AlignmentMark("datum", (2, 7)),),
                 )
                 plan = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4)
                 (page,) = plan.tiles
@@ -255,7 +293,9 @@ class PrintGeometryTests(unittest.TestCase):
                 (geometry,) = map_pattern_tiles(plan, (piece,))
                 (mark,) = geometry.alignment_marks
                 self.assertCoordinates(mark.center, (18, 270))
-                for segment, expected in zip(geometry.outline.segments, ((16, 263), (36, 263), (16, 273)), strict=True):
+                for segment, expected in zip(
+                    geometry.outline.segments, ((16, 263), (36, 263), (16, 273)), strict=True
+                ):
                     self.assertCoordinates(segment.start, expected)
         layout_only = build_print_plan((PrintPiece("Pocket", Rect(0, 0, 20, 10)),), PaperSize.A4)
         self.assertNotIn("Face:", layout_only.tiles[0].label)
@@ -279,7 +319,9 @@ class PrintGeometryTests(unittest.TestCase):
         for tile in self.tiles:
             dx, dy = tile.translation
             page = map_tile_geometry(piece, tile)
-            self.assertEqual(tuple(row.mark_id for row in page.stitch_rows), ("rightward", "leftward"))
+            self.assertEqual(
+                tuple(row.mark_id for row in page.stitch_rows), ("rightward", "leftward")
+            )
             for row, references in zip(page.stitch_rows, (expected, expected[::-1]), strict=True):
                 for (x, y), reference in zip(row.punches, references, strict=True):
                     self.assertCoordinates((x - dx, y - dy), reference)

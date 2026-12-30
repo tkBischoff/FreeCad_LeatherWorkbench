@@ -1,8 +1,7 @@
 """Right-handed rigid transforms for preview geometry, in mm and radians."""
 
-from dataclasses import dataclass
 import math
-
+from dataclasses import dataclass
 
 Vector3 = tuple[float, float, float]
 _PARALLEL_TOLERANCE = 1e-12
@@ -100,11 +99,13 @@ class RigidTransform:
 
         # Translate by p - R(p) so rotation leaves the hinge anchor p fixed.
         rx, ry, rz = rotate(start)
-        return cls(Frame(
-            (x0 - rx, y0 - ry, z0 - rz),
-            rotate((1, 0, 0)),
-            rotate((0, 0, 1)),
-        ))
+        return cls(
+            Frame(
+                (x0 - rx, y0 - ry, z0 - rz),
+                rotate((1, 0, 0)),
+                rotate((0, 0, 1)),
+            )
+        )
 
     def apply_point(self, point: Vector3) -> Vector3:
         """Apply rotation and translation to a point."""
@@ -124,11 +125,13 @@ class RigidTransform:
 
     def compose(self, before: "RigidTransform") -> "RigidTransform":
         """Return a transform that applies before, then self."""
-        return RigidTransform(Frame(
-            self.apply_point(before.frame.origin),
-            self.apply_direction(before.frame.x_axis),
-            self.apply_direction(before.frame.z_axis),
-        ))
+        return RigidTransform(
+            Frame(
+                self.apply_point(before.frame.origin),
+                self.apply_direction(before.frame.x_axis),
+                self.apply_direction(before.frame.z_axis),
+            )
+        )
 
     def inverse(self) -> "RigidTransform":
         """Undo this rotation and translation."""

@@ -1,15 +1,18 @@
 """Place joined instances from an anchor without solving or deforming geometry."""
 
+import math
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
-import math
 
 from .transforms import RigidTransform, Vector3
 
 
 def flat_stack_spacing(
-    fixed_thickness: float, moving_thickness: float, *, clearance: float = 0,
+    fixed_thickness: float,
+    moving_thickness: float,
+    *,
+    clearance: float = 0,
 ) -> float:
     """Return mm between panel mid-surfaces for use with explicit face alignment."""
     if not all(math.isfinite(value) and value > 0 for value in (fixed_thickness, moving_thickness)):
@@ -39,7 +42,12 @@ class AssemblyJoin:
             raise ValueError(f"{self.join_id}: a join must connect distinct instances")
         if not self.reference_pairs:
             raise ValueError(f"{self.join_id}: at least one reference pair is required")
-        if any(not math.isfinite(value) for pair in self.reference_pairs for point in pair for value in point):
+        if any(
+            not math.isfinite(value)
+            for pair in self.reference_pairs
+            for point in pair
+            for value in point
+        ):
             raise ValueError(f"{self.join_id}: reference coordinates must be finite")
 
 
@@ -73,9 +81,13 @@ def place_assembly(
     placed join's reference gaps (mm) and each closure's orientation error
     (rad) without applying corrective motion. Report conflicts in input order.
     """
-    if not all(math.isfinite(value) and value >= 0 for value in (distance_tolerance, angle_tolerance)):
+    if not all(
+        math.isfinite(value) and value >= 0 for value in (distance_tolerance, angle_tolerance)
+    ):
         raise ValueError("Assembly tolerances must be finite and nonnegative")
-    if any(not name.strip() for name in instance_ids) or len(set(instance_ids)) != len(instance_ids):
+    if any(not name.strip() for name in instance_ids) or len(set(instance_ids)) != len(
+        instance_ids
+    ):
         raise ValueError("Instance IDs must be unique and nonblank")
     if anchor_id not in instance_ids:
         raise ValueError(f"Unknown assembly anchor: {anchor_id!r}")
@@ -127,7 +139,9 @@ def place_assembly(
         if not all(math.isfinite(gap) for gap in gaps):
             raise ValueError(f"{join.join_id}: reference gap must be finite")
         is_tree_join = join in tree[join.fixed_id]
-        angle = 0.0 if is_tree_join else _rotation_error(fixed.compose(join.moving_to_fixed), moving)
+        angle = (
+            0.0 if is_tree_join else _rotation_error(fixed.compose(join.moving_to_fixed), moving)
+        )
         if max(gaps) > distance_tolerance or angle > angle_tolerance:
             path = () if is_tree_join else _tree_path(tree, join.fixed_id, join.moving_id)
             conflicts.append(JoinConflict(join.join_id, gaps, angle, path))

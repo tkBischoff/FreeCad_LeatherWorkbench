@@ -24,8 +24,11 @@ class BenchTests(unittest.TestCase):
         bend = StitchRow("bend", Path((Line((0, 0), (4, 0)), Line((4, 0), (4, 4)))), pitch=4)
         curve = StitchRow("curve", Path((Arc((0, 0), 5, 0, math.pi / 2),)), pitch=4)
         for row, teeth, pitch, message in (
-            (even, 4, 3, "edge.*iron pitch"), (uneven, 4, 4, "uneven.*iron pitch"),
-            (bend, 4, 4, "bend.*straight"), (curve, 4, 4, "curve.*straight"), (even, 1, 4, "edge.*teeth"),
+            (even, 4, 3, "edge.*iron pitch"),
+            (uneven, 4, 4, "uneven.*iron pitch"),
+            (bend, 4, 4, "bend.*straight"),
+            (curve, 4, 4, "curve.*straight"),
+            (even, 1, 4, "edge.*teeth"),
         ):
             with self.subTest(row=row.mark_id, teeth=teeth, pitch=pitch):
                 with self.assertRaisesRegex(ValueError, message):

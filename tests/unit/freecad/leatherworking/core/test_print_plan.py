@@ -1,10 +1,15 @@
-from dataclasses import replace
 import unittest
+from dataclasses import replace
 
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import PatternMetadata, PatternPiece
 from freecad.leatherworking.core.print_geometry import map_pattern_tiles
-from freecad.leatherworking.core.print_plan import PrintPiece, TilePage, build_print_plan, plan_pattern_export
+from freecad.leatherworking.core.print_plan import (
+    PrintPiece,
+    TilePage,
+    build_print_plan,
+    plan_pattern_export,
+)
 from freecad.leatherworking.core.tile_layout import Insets, PaperSize, Rect
 
 
@@ -22,13 +27,24 @@ class PrintPlanTests(unittest.TestCase):
             return Path(tuple(Line(start, end) for start, end in zip(corners, corners[1:])))
 
         a = PatternPiece(PatternMetadata("A", "Pocket", "grain", 1, quantity=2), rectangle(80, 40))
-        b = PatternPiece(PatternMetadata("B", "Pocket", "flesh", 1, mirrored=True), rectangle(60, 30))
+        b = PatternPiece(
+            PatternMetadata("B", "Pocket", "flesh", 1, mirrored=True), rectangle(60, 30)
+        )
         plan = plan_pattern_export(("B", "A"), (a, b), PaperSize.A4)
         self.assertIs(plan.sheets[0], plan.calibration)
         self.assertEqual([page.page_number for page in plan.sheets], [1, 2, 3])
         self.assertEqual(
-            [(page.tile_id, page.piece.piece_id, page.piece.face, page.piece.mirrored, page.piece.quantity)
-             for page in plan.sheets if isinstance(page, TilePage)],
+            [
+                (
+                    page.tile_id,
+                    page.piece.piece_id,
+                    page.piece.face,
+                    page.piece.mirrored,
+                    page.piece.quantity,
+                )
+                for page in plan.sheets
+                if isinstance(page, TilePage)
+            ],
             [("P1-R1-C1", "B", "flesh", True, 1), ("P2-R1-C1", "A", "grain", False, 2)],
         )
         self.assertIn("Cut 2", plan.tiles[1].label)
@@ -39,7 +55,10 @@ class PrintPlanTests(unittest.TestCase):
             (("A", "C"), (a, b), "missing pattern piece 'C'"),
             (("A",), (a, a, b), "ambiguous pattern piece 'A'"),
         ):
-            with self.subTest(ids=ids, message=message), self.assertRaisesRegex(ValueError, message):
+            with (
+                self.subTest(ids=ids, message=message),
+                self.assertRaisesRegex(ValueError, message),
+            ):
                 plan_pattern_export(ids, pieces, PaperSize.A4)
         with self.assertRaisesRegex(ValueError, "P2-R1-C1.*stale print plan.*'A'"):
             map_pattern_tiles(plan, (replace(a, metadata=replace(a.metadata, quantity=3)), b))
@@ -74,8 +93,16 @@ class PrintPlanTests(unittest.TestCase):
         plan = build_print_plan(example_pieces(), PaperSize.A4)
         self.assertEqual(plan.calibration.page_number, 1)
         self.assertEqual(
-            [(page.page_number, page.tile_id, page.piece.name, page.piece.quantity, page.piece.mirrored)
-             for page in plan.tiles],
+            [
+                (
+                    page.page_number,
+                    page.tile_id,
+                    page.piece.name,
+                    page.piece.quantity,
+                    page.piece.mirrored,
+                )
+                for page in plan.tiles
+            ],
             [
                 (2, "P1-R1-C1", "Body", 2, False),
                 (3, "P1-R1-C2", "Body", 2, False),
@@ -96,16 +123,23 @@ class PrintPlanTests(unittest.TestCase):
             (below, 1, 148, 21, 268),
         ):
             with self.subTest(neighbor=neighbor.tile_id):
-                outgoing = next(join for join in first.joins if join.neighbor_id == neighbor.tile_id)
-                incoming = next(join for join in neighbor.joins if join.neighbor_id == first.tile_id)
+                outgoing = next(
+                    join for join in first.joins if join.neighbor_id == neighbor.tile_id
+                )
+                incoming = next(
+                    join for join in neighbor.joins if join.neighbor_id == first.tile_id
+                )
                 for page, join, coordinate in (
-                    (first, outgoing, first_position), (neighbor, incoming, neighbor_position)
+                    (first, outgoing, first_position),
+                    (neighbor, incoming, neighbor_position),
                 ):
                     self.assertEqual(len(join.registration), 2)
                     for mark in join.registration:
                         self.assertAlmostEqual(mark.center[axis], coordinate, delta=1e-9)
                         self.assertAlmostEqual(
-                            mark.center[axis] - page.tile.translation[axis], source_value, delta=1e-9
+                            mark.center[axis] - page.tile.translation[axis],
+                            source_value,
+                            delta=1e-9,
                         )
                 self.assertEqual(outgoing.trim_ticks, ())
                 self.assertEqual(len(incoming.trim_ticks), 2)
@@ -148,8 +182,10 @@ class PrintPlanTests(unittest.TestCase):
                             self.assertInside((x + size, y + size), plan.printable)
                             clip = page.tile.page_clip
                             self.assertTrue(
-                                x + size <= clip.x_min or x - size >= clip.x_max
-                                or y + size <= clip.y_min or y - size >= clip.y_max
+                                x + size <= clip.x_min
+                                or x - size >= clip.x_max
+                                or y + size <= clip.y_min
+                                or y - size >= clip.y_max
                             )
                         for tick in join.trim_ticks:
                             for point in tick:

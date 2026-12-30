@@ -9,7 +9,6 @@ import Part
 
 from .core.patterns import PatternMetadata
 
-
 _PLANE_TOLERANCE_MM = 1e-7
 
 
@@ -42,9 +41,7 @@ def _closed_wires(shape, source):
     faces = list(shape.Faces)
     if faces:
         if len(faces) != 1:
-            raise PatternGeometryError(
-                f"{context}: source must contain exactly one planar face"
-            )
+            raise PatternGeometryError(f"{context}: source must contain exactly one planar face")
         face = faces[0]
         wires = list(face.Wires)
     else:
@@ -137,9 +134,10 @@ def _local_xy_face(face, source):
 
     if not result.isValid() or result.ShapeType != "Face":
         raise PatternGeometryError(f"{context}: local pattern face is invalid")
-    if abs(result.BoundBox.ZMin) > _PLANE_TOLERANCE_MM or abs(
-        result.BoundBox.ZMax
-    ) > _PLANE_TOLERANCE_MM:
+    if (
+        abs(result.BoundBox.ZMin) > _PLANE_TOLERANCE_MM
+        or abs(result.BoundBox.ZMax) > _PLANE_TOLERANCE_MM
+    ):
         raise PatternGeometryError(f"{context}: local pattern is not on XY")
     return result
 

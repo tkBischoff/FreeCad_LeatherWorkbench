@@ -1,7 +1,7 @@
 """Report independent print calibration measurements without rescaling geometry."""
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -24,7 +24,11 @@ class CalibrationReport:
 
 
 def evaluate_calibration(
-    *, x: SpanMeasurement, y: SpanMeasurement, taped_join: SpanMeasurement, tolerance: float,
+    *,
+    x: SpanMeasurement,
+    y: SpanMeasurement,
+    taped_join: SpanMeasurement,
+    tolerance: float,
 ) -> CalibrationReport:
     """Compare reported lengths in mm; None means the check is unverified."""
     if not math.isfinite(tolerance) or tolerance < 0:

@@ -1,7 +1,7 @@
 """Homogeneous isotropic material inputs for flexible previews."""
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -97,5 +97,6 @@ class MeasuredMaterial:
         if thickness != self.sample_thickness:
             raise ValueError("Measured stiffness applies only at the sample thickness")
         return ShellStiffness(
-            _isotropic(self.membrane_a11, self.poisson), _isotropic(self.bending_d11, self.poisson),
+            _isotropic(self.membrane_a11, self.poisson),
+            _isotropic(self.bending_d11, self.poisson),
         )

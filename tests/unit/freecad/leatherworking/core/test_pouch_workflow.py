@@ -4,7 +4,13 @@ import unittest
 from freecad.leatherworking.core.assembly import AssemblyJoin, place_assembly
 from freecad.leatherworking.core.fold_preview import FoldHinge, place_fold_regions
 from freecad.leatherworking.core.paths import Line, Path
-from freecad.leatherworking.core.patterns import FoldLine, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows
+from freecad.leatherworking.core.patterns import (
+    FoldLine,
+    PatternMetadata,
+    PatternPiece,
+    StitchRow,
+    pair_stitch_rows,
+)
 from freecad.leatherworking.core.print_geometry import map_pattern_tiles
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.seam_alignment import inspect_punch_pairs
@@ -26,12 +32,15 @@ class PouchWorkflowTests(unittest.TestCase):
         front_row = StitchRow("front-edge", Path((Line((0, 0), (8, 0)),)), pitch=4)
         side_row = StitchRow("side-edge", Path((Line((0, 10), (8, 10)),)), pitch=4)
         strip = PatternPiece(
-            PatternMetadata("strip", "Pouch strip", "grain", 1.5), rectangle(8, 40),
+            PatternMetadata("strip", "Pouch strip", "grain", 1.5),
+            rectangle(8, 40),
             stitch_rows=(front_row,),
             folds=(FoldLine("front", front_hinge), FoldLine("back", back_hinge)),
         )
         side = PatternPiece(
-            PatternMetadata("side", "Pouch side", "grain", 1.5), rectangle(8, 10), stitch_rows=(side_row,)
+            PatternMetadata("side", "Pouch side", "grain", 1.5),
+            rectangle(8, 10),
+            stitch_rows=(side_row,),
         )
         pieces = strip, side
         x, z = (1, 0, 0), (0, 0, 1)
@@ -45,21 +54,33 @@ class PouchWorkflowTests(unittest.TestCase):
         def preview(front_angle, side_height):
             regions = place_fold_regions(
                 {"base": {}, "front": {"tip": (8, 0)}, "back": {"tip": (8, 40)}},
-                (FoldHinge("base", "front", front_hinge, front_angle),
-                 FoldHinge("base", "back", back_hinge, math.pi / 2)),
-                anchor_id="base", anchor=anchor,
+                (
+                    FoldHinge("base", "front", front_hinge, front_angle),
+                    FoldHinge("base", "back", back_hinge, math.pi / 2),
+                ),
+                anchor_id="base",
+                anchor=anchor,
             )
             side_origin = (0, 10, side_height)
             join = AssemblyJoin(
-                "side-placement", "strip", "side", RigidTransform(Frame(side_origin, x, (0, -1, 0))),
+                "side-placement",
+                "strip",
+                "side",
+                RigidTransform(Frame(side_origin, x, (0, -1, 0))),
                 ((side_origin, (0, 0, 0)),),
             )
             assembly = place_assembly(
-                ("strip", "side"), (join,), anchor_id="strip", anchor=regions["base"].pose,
-                distance_tolerance=1e-9, angle_tolerance=1e-9,
+                ("strip", "side"),
+                (join,),
+                anchor_id="strip",
+                anchor=regions["base"].pose,
+                distance_tolerance=1e-9,
+                angle_tolerance=1e-9,
             )
             self.assertEqual(assembly.conflicts, ())
-            checks = inspect_punch_pairs(pairs, regions["front"].pose, assembly.placements["side"], tolerance=1e-9)
+            checks = inspect_punch_pairs(
+                pairs, regions["front"].pose, assembly.placements["side"], tolerance=1e-9
+            )
             return regions, checks
 
         printed = print_pieces()

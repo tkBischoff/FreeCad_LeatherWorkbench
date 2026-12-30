@@ -4,13 +4,28 @@ The Python core is implemented and tested locally; the FreeCAD add-on is still a
 
 ## Develop without FreeCAD
 
-Run from the project root using regular Python; no installation or third-party packages are needed:
+Run the unit suite from the project root using regular Python; no runtime installation is needed:
 
 ```powershell
 python -B -m unittest discover -s tests -v
 ```
 
 The local suite checks that the core can be imported without host modules and that the GUI entry point registers the manifest's workbench and an executable menu command against a minimal test double. It does **not** prove FreeCAD discovers or activates the add-on. Do not install FreeCAD, Qt or replacement CAD libraries on this machine as part of a task.
+
+### Pre-commit checks
+
+Install the pinned hook runner and enable the Git hook:
+
+```bash
+python -m pip install -r requirements-dev.txt
+pre-commit install
+```
+
+Commits run Ruff lint and format checks, metadata checks, and the complete unittest suite. These hooks report issues without rewriting files. To run the same checks across the whole repository:
+
+```bash
+pre-commit run --all-files
+```
 
 ## Smoke test on Linux with FreeCAD
 

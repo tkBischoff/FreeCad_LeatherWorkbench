@@ -1,15 +1,25 @@
-from dataclasses import replace
 import math
 import unittest
+from dataclasses import replace
 
 from freecad.leatherworking.core.flex_bonds import GlueCell, register_glue_bond
-from freecad.leatherworking.core.flex_equilibrium import ShellPanel, _layout, _PanelSystem, solve_shell_equilibrium
+from freecad.leatherworking.core.flex_equilibrium import (
+    ShellPanel,
+    _layout,
+    _PanelSystem,
+    solve_shell_equilibrium,
+)
 from freecad.leatherworking.core.flex_material import EstimatedMaterial
 from freecad.leatherworking.core.flex_mesh import MeshedPanel, RestMesh
 from freecad.leatherworking.core.flex_stitches import _ShellPoint
 from freecad.leatherworking.core.glue_joints import GlueJoint
 from freecad.leatherworking.core.paths import Line, Path
-from freecad.leatherworking.core.patterns import GlueZone, PatternInstance, PatternMetadata, PatternPiece
+from freecad.leatherworking.core.patterns import (
+    GlueZone,
+    PatternInstance,
+    PatternMetadata,
+    PatternPiece,
+)
 from freecad.leatherworking.core.transforms import Frame, RigidTransform
 
 
@@ -49,12 +59,22 @@ def _fixture(refined=False):
         stiffness = EstimatedMaterial(1000, 0, "synthetic").stiffness(t)
         shell = ShellPanel(panel, stiffness, 1000, thickness_mm=t)
         shells.append(replace(shell, pose=pose) if pose is not None else shell)
-        pieces.append(PatternPiece(PatternMetadata(instance.piece_id, instance.piece_id, "grain", t),
-                                   outline, cutouts=(cutout,), glue_zones=(GlueZone("zone", zone, "grain"),) if not i else ()))
+        pieces.append(
+            PatternPiece(
+                PatternMetadata(instance.piece_id, instance.piece_id, "grain", t),
+                outline,
+                cutouts=(cutout,),
+                glue_zones=(GlueZone("zone", zone, "grain"),) if not i else (),
+            )
+        )
     patch_points, patch_triangles = _grid(xs[1:-1], ys[1:-1], hole=True)
-    cells = tuple(GlueCell(tuple(patch_points[i] for i in tri),
-                           tuple((24 - patch_points[i][0], 14 - patch_points[i][1]) for i in tri))
-                  for tri in patch_triangles)
+    cells = tuple(
+        GlueCell(
+            tuple(patch_points[i] for i in tri),
+            tuple((24 - patch_points[i][0], 14 - patch_points[i][1]) for i in tri),
+        )
+        for tri in patch_triangles
+    )
     joint = GlueJoint("lining-bond", "zone", "grain", "flesh")
     return tuple(shells), tuple(pieces), register_glue_bond(joint, *instances, tuple(pieces), cells)
 
@@ -65,17 +85,30 @@ class GlueMapTests(unittest.TestCase):
         a, b = bond.cells[:2]
         shifted = replace(b, target=tuple((x + 1, y) for x, y in b.target))
         with self.assertRaisesRegex(ValueError, "lining-bond.*registration"):
-            register_glue_bond(bond.binding.mate.joint, bond.binding.source, bond.binding.target,
-                               pieces, (a, shifted))
+            register_glue_bond(
+                bond.binding.mate.joint,
+                bond.binding.source,
+                bond.binding.target,
+                pieces,
+                (a, shifted),
+            )
 
     def test_editing_registered_references_requires_registration_again(self):
         panels, (a, b), bond = _fixture()
-        for edited in (replace(a, glue_zones=()), replace(a, cutouts=()),
-                       replace(a, metadata=replace(a.metadata, thickness=3)),
-                       replace(a, glue_zones=(GlueZone("zone", _rectangle(2, 2, 20, 12), "grain"),))):
-            with self.subTest(edited=edited), self.assertRaisesRegex(ValueError, "lining-bond.*stale"):
+        for edited in (
+            replace(a, glue_zones=()),
+            replace(a, cutouts=()),
+            replace(a, metadata=replace(a.metadata, thickness=3)),
+            replace(a, glue_zones=(GlueZone("zone", _rectangle(2, 2, 20, 12), "grain"),)),
+        ):
+            with (
+                self.subTest(edited=edited),
+                self.assertRaisesRegex(ValueError, "lining-bond.*stale"),
+            ):
                 solve_shell_equilibrium(panels, bonds=(bond,), pieces=(edited, b))
-        stale = replace(panels[1], panel=replace(panels[1].panel, instance=PatternInstance("lining", "a")))
+        stale = replace(
+            panels[1], panel=replace(panels[1].panel, instance=PatternInstance("lining", "a"))
+        )
         with self.assertRaisesRegex(ValueError, "lining-bond.*stale"):
             solve_shell_equilibrium((panels[0], stale), bonds=(bond,), pieces=(a, b))
 
@@ -84,8 +117,8 @@ class RealGlueBondTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         try:
-            import ngsolve
-            import scipy
+            import ngsolve  # noqa: F401 - probe the optional solver dependency
+            import scipy  # noqa: F401 - probe the optional solver dependency
         except ModuleNotFoundError as error:
             if error.name not in ("ngsolve", "netgen", "scipy"):
                 raise
@@ -93,8 +126,10 @@ class RealGlueBondTests(unittest.TestCase):
 
     def check_patch(self, bond):
         self.assertAlmostEqual(bond.bonded_area_mm2, 180, delta=1e-9)
-        unit_traction = replace(bond, cells=tuple(replace(cell, source_traction_n_mm2=(0.1, 0, 0))
-                                                 for cell in bond.cells))
+        unit_traction = replace(
+            bond,
+            cells=tuple(replace(cell, source_traction_n_mm2=(0.1, 0, 0)) for cell in bond.cells),
+        )
         self.assertAlmostEqual(unit_traction.source_force_n[0], 18, delta=1e-9)
         for cell in bond.cells:
             for sample in cell.samples:
@@ -124,20 +159,36 @@ class RealGlueBondTests(unittest.TestCase):
         for refined in (False, True):
             shells, pieces, bond = _fixture(refined)
             a, b = shells
-            a = replace(a, mass_per_area_kg_mm2=5e-6, fixed_vertices=tuple(
-                i for i, (x, y) in enumerate(a.panel.mesh.vertices) if x == 0 or (x == 2 and y in (0, 14))
-            ))
-            b = replace(b, mass_per_area_kg_mm2=5e-6, fixed_vertices=tuple(
-                i for i, (x, y) in enumerate(b.panel.mesh.vertices) if x == 24 or (x == 22 and y in (0, 14))
-            ))
+            a = replace(
+                a,
+                mass_per_area_kg_mm2=5e-6,
+                fixed_vertices=tuple(
+                    i
+                    for i, (x, y) in enumerate(a.panel.mesh.vertices)
+                    if x == 0 or (x == 2 and y in (0, 14))
+                ),
+            )
+            b = replace(
+                b,
+                mass_per_area_kg_mm2=5e-6,
+                fixed_vertices=tuple(
+                    i
+                    for i, (x, y) in enumerate(b.panel.mesh.vertices)
+                    if x == 24 or (x == 22 and y in (0, 14))
+                ),
+            )
             with self.subTest(refined=refined):
-                result = solve_shell_equilibrium((a, b), bonds=(bond,), pieces=pieces, gravity_m_s2=(0, 0, -9.81))
+                result = solve_shell_equilibrium(
+                    (a, b), bonds=(bond,), pieces=pieces, gravity_m_s2=(0, 0, -9.81)
+                )
                 self.assertTrue(result.converged, result.failure)
                 (diagnostic,) = result.bonds
                 self.check_patch(diagnostic)
                 self.assertLess(diagnostic.max_normal_error_mm, 0.1)
                 self.assertLess(diagnostic.max_slip_mm, 0.1)
-                self.assertGreater(max(-p[2] for p in result.panels[0].shape.vertices if p[0] > 23), 1e-5)
+                self.assertGreater(
+                    max(-p[2] for p in result.panels[0].shape.vertices if p[0] > 23), 1e-5
+                )
                 for state in result.panels:
                     self.assertLessEqual(state.force_residual_n, 1e-8)
                     self.assertLessEqual(state.director_residual_n_mm, 1e-8)
@@ -153,7 +204,9 @@ class RealGlueBondTests(unittest.TestCase):
         def cylinder(radius, angle_radius):
             pose = RigidTransform(Frame((0, 0, 100 - radius), (1, 0, 0), (0, 0, 1)))
             shell = ShellPanel(panel, material.stiffness(1), 1000, pose=pose)
-            system = _PanelSystem(ng, meshing, shell, _layout(shell, False, False), (0, 0, 0), ng.Parameter(0))
+            system = _PanelSystem(
+                ng, meshing, shell, _layout(shell, False, False), (0, 0, 0), ng.Parameter(0)
+            )
             theta = ng.x / angle_radius
             u, director = system.solution.components
             u.Set(ng.CF((radius * ng.sin(theta) - ng.x, 0, radius * (1 - ng.cos(theta)))))

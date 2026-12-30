@@ -1,13 +1,12 @@
 """Flat pattern data in piece-local XY, independent of host documents."""
 
+import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, replace
-import math
 from typing import Literal
 
 from .paths import Arc, Line, Path, Point
 from .stitches import SeamSpan, loop_pitch_travel, pair_seam_stitches, pitch_distances
-
 
 Face = Literal["grain", "flesh"]
 
@@ -68,17 +67,23 @@ class StitchRow:
     def __post_init__(self) -> None:
         _require_text(self.mark_id, "mark_id")
         if self.hole_diameter is not None and not 0 < self.hole_diameter / 2 < math.inf:
-            raise ValueError(f"{self.mark_id}: cut hole diameter must give a finite positive radius in mm")
+            raise ValueError(
+                f"{self.mark_id}: cut hole diameter must give a finite positive radius in mm"
+            )
         if self.loop_datum is not None:
             if not 0 <= self.loop_datum < self.path.length:
                 raise ValueError(f"{self.mark_id}: loop datum must be within one circuit")
             if self.explicit_distances is not None or self.start_inset != 0 or self.end_inset != 0:
-                raise ValueError(f"{self.mark_id}: loop mode cannot use explicit distances or insets")
+                raise ValueError(
+                    f"{self.mark_id}: loop mode cannot use explicit distances or insets"
+                )
         if self.explicit_distances is None:
             self.distances()
             return
         if self.pitch is not None or self.start_inset != 0 or self.end_inset != 0:
-            raise ValueError(f"{self.mark_id}: explicit distances cannot be combined with pitch or insets")
+            raise ValueError(
+                f"{self.mark_id}: explicit distances cannot be combined with pitch or insets"
+            )
         distances = self.explicit_distances
         if not distances or any(not 0 <= distance <= self.path.length for distance in distances):
             raise ValueError(f"{self.mark_id}: provide explicit distances within the path length")
@@ -94,7 +99,9 @@ class StitchRow:
             datum = self.loop_datum
             travel = loop_pitch_travel(self.path, pitch=self.pitch)
             remaining = self.path.length - datum
-            return (datum + offset if offset < remaining else offset - remaining for offset in travel)
+            return (
+                datum + offset if offset < remaining else offset - remaining for offset in travel
+            )
         return pitch_distances(
             self.path, pitch=self.pitch, start_inset=self.start_inset, end_inset=self.end_inset
         )
@@ -159,7 +166,11 @@ def loop_travel_distance(start: float, end: float, length: float, *, positive: b
 
 
 def select_loop_punches(
-    row: StitchRow, *, start: float, end: float, direction: Literal["positive", "negative"],
+    row: StitchRow,
+    *,
+    start: float,
+    end: float,
+    direction: Literal["positive", "negative"],
 ) -> LoopPunchSpan:
     """Select existing punches along one explicitly directed circuit interval.
 
@@ -183,15 +194,23 @@ def select_loop_punches(
     for number, distance in enumerate(row.distances(), start=1):
         position = 0 if distance == length else distance
         if travel(position) <= span_length and (position not in selected or distance == position):
-            selected[position] = RowPunch(row.mark_id, number, distance, row.path.point_at_distance(distance))
+            selected[position] = RowPunch(
+                row.mark_id, number, distance, row.path.point_at_distance(distance)
+            )
     for endpoint in (start, end):
         if endpoint not in selected:
             raise ValueError(f"{row.mark_id}: {endpoint:g} mm is not an existing punch")
-    return LoopPunchSpan(span_length, tuple(selected[position] for position in sorted(selected, key=travel)))
+    return LoopPunchSpan(
+        span_length, tuple(selected[position] for position in sorted(selected, key=travel))
+    )
 
 
 def pair_stitch_rows(
-    first: StitchRow, second: StitchRow, *, reverse_second: bool, tolerance: float,
+    first: StitchRow,
+    second: StitchRow,
+    *,
+    reverse_second: bool,
+    tolerance: float,
 ) -> tuple[tuple[Point, Point], ...]:
     """Pair complete rows as authored, with spans from the first to last punch."""
     for row in (first, second):
@@ -204,8 +223,11 @@ def pair_stitch_rows(
     return pair_seam_stitches(
         SeamSpan(first.mark_id, first.path, first_marks[0], first_marks[-1]),
         SeamSpan(second.mark_id, second.path, second_marks[0], second_marks[-1]),
-        stitch_count=len(first_marks), reverse_second=reverse_second, tolerance=tolerance,
-        first_manual=first_marks, second_manual=second_marks,
+        stitch_count=len(first_marks),
+        reverse_second=reverse_second,
+        tolerance=tolerance,
+        first_manual=first_marks,
+        second_manual=second_marks,
     )
 
 
@@ -242,9 +264,14 @@ class AlignmentMark:
     def __post_init__(self) -> None:
         _require_text(self.mark_id, "mark_id")
         if not math.isfinite(self.half_size) or self.half_size <= 0:
-            raise ValueError(f"{self.mark_id}: alignment cross half-size must be finite and positive")
-        if not all(math.isfinite(value + delta) for value in self.center
-                   for delta in (-self.half_size, self.half_size)):
+            raise ValueError(
+                f"{self.mark_id}: alignment cross half-size must be finite and positive"
+            )
+        if not all(
+            math.isfinite(value + delta)
+            for value in self.center
+            for delta in (-self.half_size, self.half_size)
+        ):
             raise ValueError(f"{self.mark_id}: alignment cross coordinates must be finite")
 
 
@@ -281,7 +308,9 @@ class PatternPiece:
         path_ids: set[str] = set()
         for seam_path in self.seam_paths:
             if seam_path.path_id in path_ids:
-                raise ValueError(f"{self.metadata.piece_id}: duplicate seam path ID {seam_path.path_id!r}")
+                raise ValueError(
+                    f"{self.metadata.piece_id}: duplicate seam path ID {seam_path.path_id!r}"
+                )
             path_ids.add(seam_path.path_id)
 
 
@@ -298,13 +327,14 @@ def preview_pattern_mark(
         raise ValueError(f"{context}: choose add or edit")
 
     def update[T: (StitchRow, FoldLine, AlignmentMark, GlueZone)](
-        marks: tuple[T, ...], candidate: T,
+        marks: tuple[T, ...],
+        candidate: T,
     ) -> tuple[T, ...]:
         if intent == "add":
             return (*marks, candidate)
         for index, current in enumerate(marks):
             if current.mark_id == candidate.mark_id:
-                return (*marks[:index], candidate, *marks[index + 1:])
+                return (*marks[:index], candidate, *marks[index + 1 :])
         raise ValueError(f"{context}: no existing {type(candidate).__name__} with this ID")
 
     if isinstance(mark, StitchRow):
@@ -329,7 +359,10 @@ class PatternInstance:
 
 
 def resolve_instance_piece(
-    instance_id: str, piece_id: str, instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+    instance_id: str,
+    piece_id: str,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
 ) -> tuple[PatternInstance, PatternPiece]:
     """Resolve the picked instance and confirm that it still links the saved definition."""
     matches = [item for item in instances if item.instance_id == instance_id]

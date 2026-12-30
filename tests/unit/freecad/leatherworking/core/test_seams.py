@@ -2,7 +2,11 @@ import math
 import unittest
 
 from freecad.leatherworking.core.paths import Line, Path
-from freecad.leatherworking.core.stitches import SeamSpan, feasible_stitch_counts, pair_seam_stitches
+from freecad.leatherworking.core.stitches import (
+    SeamSpan,
+    feasible_stitch_counts,
+    pair_seam_stitches,
+)
 
 
 def horizontal_span(name, y, start, end):
@@ -14,18 +18,25 @@ class SeamTests(unittest.TestCase):
         path = Path((Line((0, 0), (25, 0)),))
         first = SeamSpan("first", path, 0, 24)
         second = SeamSpan("second", path, 25, 1)
-        options = tuple(feasible_stitch_counts(first, second, min_pitch=3, max_pitch=4, tolerance=0))
+        options = tuple(
+            feasible_stitch_counts(first, second, min_pitch=3, max_pitch=4, tolerance=0)
+        )
         self.assertEqual(tuple(option.count for option in options), (7, 8, 9))
         for option, expected in zip(options, (4, 24 / 7, 3), strict=True):
             self.assertAlmostEqual(option.first_pitch, expected, delta=1e-9)
             self.assertAlmostEqual(option.second_pitch, expected, delta=1e-9)
-        self.assertEqual(tuple(
-            feasible_stitch_counts(first, second, min_pitch=3.6, max_pitch=3.8, tolerance=0)
-        ), ())
+        self.assertEqual(
+            tuple(feasible_stitch_counts(first, second, min_pitch=3.6, max_pitch=3.8, tolerance=0)),
+            (),
+        )
         partner = SeamSpan("second", path, 25, 0)
-        options = tuple(feasible_stitch_counts(first, partner, min_pitch=3, max_pitch=4, tolerance=1))
+        options = tuple(
+            feasible_stitch_counts(first, partner, min_pitch=3, max_pitch=4, tolerance=1)
+        )
         self.assertEqual(tuple(option.count for option in options), (8, 9))
-        for option, expected_a, expected_b in zip(options, (24 / 7, 3), (25 / 7, 25 / 8), strict=True):
+        for option, expected_a, expected_b in zip(
+            options, (24 / 7, 3), (25 / 7, 25 / 8), strict=True
+        ):
             self.assertAlmostEqual(option.first_pitch, expected_a, delta=1e-9)
             self.assertAlmostEqual(option.second_pitch, expected_b, delta=1e-9)
         with self.assertRaisesRegex(ValueError, "first.*24 mm.*second.*25 mm"):
@@ -40,9 +51,15 @@ class SeamTests(unittest.TestCase):
             (2, math.nextafter(2.4, 0), ((7, 2, 2),)),
         ):
             with self.subTest(lower=lower, upper=upper):
-                options = feasible_stitch_counts(first, second, min_pitch=lower, max_pitch=upper, tolerance=0)
+                options = feasible_stitch_counts(
+                    first, second, min_pitch=lower, max_pitch=upper, tolerance=0
+                )
                 self.assertEqual(
-                    tuple((option.count, option.first_pitch, option.second_pitch) for option in options), expected,
+                    tuple(
+                        (option.count, option.first_pitch, option.second_pitch)
+                        for option in options
+                    ),
+                    expected,
                 )
 
     def assertPairs(self, actual, first_x, second_x):
@@ -82,8 +99,13 @@ class SeamTests(unittest.TestCase):
         second = horizontal_span("Backing", 5, 6, 0)
         marks = (0, 1, 4, 6)
         pairs = pair_seam_stitches(
-            first, second, stitch_count=4, reverse_second=True, tolerance=0,
-            first_manual=marks, second_manual=(6, 4, 1, 0),
+            first,
+            second,
+            stitch_count=4,
+            reverse_second=True,
+            tolerance=0,
+            first_manual=marks,
+            second_manual=(6, 4, 1, 0),
         )
         self.assertPairs(pairs, marks, marks)
 
@@ -95,11 +117,20 @@ class SeamTests(unittest.TestCase):
             with self.subTest(second_manual=second_manual):
                 with self.assertRaisesRegex(ValueError, "stitch 2"):
                     pair_seam_stitches(
-                        first, second, stitch_count=4, reverse_second=False, tolerance=0,
-                        first_manual=(0, 1, 4, 6), second_manual=second_manual,
+                        first,
+                        second,
+                        stitch_count=4,
+                        reverse_second=False,
+                        tolerance=0,
+                        first_manual=(0, 1, 4, 6),
+                        second_manual=second_manual,
                     )
         pairs = pair_seam_stitches(
-            first, second, stitch_count=4, reverse_second=False, tolerance=0,
+            first,
+            second,
+            stitch_count=4,
+            reverse_second=False,
+            tolerance=0,
             first_manual=regular,
         )
         self.assertPairs(pairs, regular, regular)
@@ -108,19 +139,31 @@ class SeamTests(unittest.TestCase):
         first = horizontal_span("Pocket", 0, 0, 6)
         second = horizontal_span("Backing", 5, 0, 6)
         for marks in (
-            (0, 2, 6), (0, 2, 2, 6), (0, 4, 2, 6), (0, math.nan, 4, 6),
-            (-1, 2, 4, 6), (0, 2, 4, 7), (0, 2, 4, 5),
+            (0, 2, 6),
+            (0, 2, 2, 6),
+            (0, 4, 2, 6),
+            (0, math.nan, 4, 6),
+            (-1, 2, 4, 6),
+            (0, 2, 4, 7),
+            (0, 2, 4, 5),
         ):
             with self.subTest(marks=marks), self.assertRaisesRegex(ValueError, "Backing"):
                 pair_seam_stitches(
-                    first, second, stitch_count=4, reverse_second=False, tolerance=0,
+                    first,
+                    second,
+                    stitch_count=4,
+                    reverse_second=False,
+                    tolerance=0,
                     second_manual=marks,
                 )
 
     def test_invalid_span_definitions(self):
         for name, start, end in (
-            ("", 0, 6), ("Pocket", 6, 6), ("Pocket", -1, 6),
-            ("Pocket", 0, 21), ("Pocket", 0, math.inf),
+            ("", 0, 6),
+            ("Pocket", 6, 6),
+            ("Pocket", -1, 6),
+            ("Pocket", 0, 21),
+            ("Pocket", 0, math.inf),
         ):
             with self.subTest(name=name, start=start, end=end), self.assertRaises(ValueError):
                 horizontal_span(name, 0, start, end)
@@ -132,10 +175,11 @@ class SeamTests(unittest.TestCase):
             with self.subTest(count=stitch_count, tolerance=tolerance):
                 with self.assertRaises(ValueError):
                     pair_seam_stitches(
-                        first, second, stitch_count=stitch_count,
-                        reverse_second=False, tolerance=tolerance,
+                        first,
+                        second,
+                        stitch_count=stitch_count,
+                        reverse_second=False,
+                        tolerance=tolerance,
                     )
-        pairs = pair_seam_stitches(
-            first, second, stitch_count=2, reverse_second=False, tolerance=0
-        )
+        pairs = pair_seam_stitches(first, second, stitch_count=2, reverse_second=False, tolerance=0)
         self.assertPairs(pairs, (2, 8), (12, 6))

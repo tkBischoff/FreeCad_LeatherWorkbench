@@ -1,11 +1,10 @@
 """Bench aids for existing manufacturing marks."""
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 from .paths import Line
 from .patterns import StitchRow
-
 
 _TOLERANCE_MM = 1e-9
 
@@ -33,8 +32,11 @@ def plan_pricking_iron(row: StitchRow, *, teeth: int, pitch: float) -> IronPlan:
         expected_start = (start[0] + travel * dx, start[1] + travel * dy)
         travel += segment.length
         expected_end = (start[0] + travel * dx, start[1] + travel * dy)
-        if (not isinstance(segment, Line) or math.dist(segment.start, expected_start) > _TOLERANCE_MM
-                or math.dist(segment.end, expected_end) > _TOLERANCE_MM):
+        if (
+            not isinstance(segment, Line)
+            or math.dist(segment.start, expected_start) > _TOLERANCE_MM
+            or math.dist(segment.end, expected_end) > _TOLERANCE_MM
+        ):
             raise ValueError(f"{row.mark_id}: pricking iron requires a straight row")
 
     distances = tuple(row.distances())

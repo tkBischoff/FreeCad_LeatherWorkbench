@@ -1,14 +1,13 @@
 """Rest-space landmarks and piecewise-linear preview positions, without CAD topology."""
 
+import math
 from collections import Counter
 from dataclasses import dataclass
 from fractions import Fraction
-import math
 
 from .paths import Point
 from .patterns import Face, PatternInstance
 from .transforms import Vector3
-
 
 type Triangle = tuple[int, int, int]
 _LOCAL_TOLERANCE = 1e-12
@@ -39,7 +38,9 @@ class RestMesh:
     def __post_init__(self) -> None:
         if self.positive_face not in ("grain", "flesh"):
             raise ValueError("Positive mesh face must be grain or flesh")
-        if not self.triangles or not all(math.isfinite(v) for point in self.vertices for v in point):
+        if not self.triangles or not all(
+            math.isfinite(v) for point in self.vertices for v in point
+        ):
             raise ValueError("Rest mesh requires triangles and finite XY vertices")
         edges: Counter[tuple[int, int]] = Counter()
         for number, (i, j, k) in enumerate(self.triangles, 1):
@@ -96,9 +97,15 @@ class MeshedPanel:
                 weights = tuple(max(0.0, value) for value in (w, u, v))
                 total = sum(weights)
                 return BoundLandmark(
-                    self, landmark_id, point, triangle, (weights[0] / total, weights[1] / total, weights[2] / total)
+                    self,
+                    landmark_id,
+                    point,
+                    triangle,
+                    (weights[0] / total, weights[1] / total, weights[2] / total),
                 )
-        raise ValueError(f"{self.instance.instance_id}: landmark {landmark_id!r} is outside meshed material")
+        raise ValueError(
+            f"{self.instance.instance_id}: landmark {landmark_id!r} is outside meshed material"
+        )
 
 
 @dataclass(frozen=True)
@@ -119,11 +126,15 @@ class DeformedPanel:
         if len(self.vertices) != len(self.panel.mesh.vertices) or not all(
             len(point) == 3 and all(map(math.isfinite, point)) for point in self.vertices
         ):
-            raise ValueError(f"{self.panel.instance.instance_id}: supply one finite XYZ position per rest vertex")
+            raise ValueError(
+                f"{self.panel.instance.instance_id}: supply one finite XYZ position per rest vertex"
+            )
 
     def sample(self, landmark: BoundLandmark) -> Vector3:
         if landmark.panel is not self.panel:
-            raise ValueError(f"{landmark.landmark_id}: landmark belongs to another instance or rest mesh; rebind it")
+            raise ValueError(
+                f"{landmark.landmark_id}: landmark belongs to another instance or rest mesh; rebind it"
+            )
         a, b, c = (self.vertices[i] for i in landmark.triangle)
         wa, wb, wc = landmark.weights
         return (

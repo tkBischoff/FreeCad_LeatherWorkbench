@@ -48,8 +48,11 @@ class FaceAlignmentTests(unittest.TestCase):
 
     def test_invalid_dimensions_cannot_be_used_for_stack_spacing(self):
         for fixed, moving, clearance, field in (
-            (0, 1, 0, "thickness"), (2, -1, 0, "thickness"), (math.inf, 1, 0, "thickness"),
-            (2, 1, -0.5, "clearance"), (2, 1, math.nan, "clearance"),
+            (0, 1, 0, "thickness"),
+            (2, -1, 0, "thickness"),
+            (math.inf, 1, 0, "thickness"),
+            (2, 1, -0.5, "clearance"),
+            (2, 1, math.nan, "clearance"),
             (1e308, 1e308, 1e308, "spacing"),
         ):
             with self.subTest(fixed=fixed, moving=moving, clearance=clearance):

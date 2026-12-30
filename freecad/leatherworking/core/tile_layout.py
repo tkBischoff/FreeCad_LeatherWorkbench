@@ -5,9 +5,9 @@ coordinates are relative to the sheet's lower-left corner. Each source clip
 maps to its page clip by translation only, anchored at the viewport's top left.
 """
 
+import math
 from dataclasses import dataclass
 from enum import Enum
-import math
 
 
 class PaperSize(Enum):
@@ -114,7 +114,9 @@ def layout_tiles(
 
 
 def _inset_rect(bounds: Rect, inset: Insets, label: str) -> Rect:
-    if any(not 0 <= value < math.inf for value in (inset.left, inset.bottom, inset.right, inset.top)):
+    if any(
+        not 0 <= value < math.inf for value in (inset.left, inset.bottom, inset.right, inset.top)
+    ):
         raise ValueError(f"{label} must be finite and nonnegative")
     left = bounds.x_min + inset.left
     bottom = bounds.y_min + inset.bottom
@@ -135,7 +137,9 @@ def _axis_clips(
         travel = len(clips) * advance
         # Anchor the grid to the source edge so rounding does not accumulate per tile.
         nominal_end = math.fsum((lower, travel, extent))
-        roundoff = min(1e-9, 2 * max(math.ulp(lower), math.ulp(travel), math.ulp(extent), math.ulp(upper)))
+        roundoff = min(
+            1e-9, 2 * max(math.ulp(lower), math.ulp(travel), math.ulp(extent), math.ulp(upper))
+        )
         next_end = upper if upper - nominal_end <= roundoff else nominal_end
         if next_end <= end:
             raise ValueError("Tile advance is too small to represent at the source coordinates")
