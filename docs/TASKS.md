@@ -4,9 +4,9 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 ## Open tasks: dependencies and execution order
 
-Offline, **FL6** and **FL7** are ready; take one at a time. Independently,
+Offline, **FL7** is ready. Independently,
 **H0** is ready on the target FreeCAD machine and **FV1** at the leather bench.
-L1-L39, U1-U6 and FL1-FL5 are
+L1-L39, U1-U6 and FL1-FL6 are
 already verified locally. None of the flexible work gates the rigid MVP.
 
 The **Depends on** cells below are acceptance prerequisites. The following is
@@ -16,13 +16,13 @@ one runnable order per track, not a requirement to finish unrelated branches:
 |---|---|
 | [MVP host and release](#freecad-integration-tasks) | Start H0, H1. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
 | [MVP samples and release](#end-to-end-verification-and-release-tasks) | H5 + H11 -> V1 (wallet); V1 + H6 + H8 + H10 -> V2 (pouch and lining). From V2, R1 (documentation/metadata) and V3 (physical printing) can proceed independently. Join both at R2 for the clean-install check, after H12-H14 have also passed. |
-| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4 and FL5 passed locally. Build FL6 (stitches) and FL7 (bonds) independently; both must pass before FL8 (contact), then FL9 (sleeve and bag). |
+| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL6 passed locally. Build FL7 (bonds); FL6 and FL7 must both pass before FL8 (contact), then FL9 (sleeve and bag). |
 | [Flexible host](#flexible-assembly-integration-freecad-required) | FH1 tests the selected backend in the host; FH2 needs H1/H4 and tested rest geometry, not a selected solver. FH2 + H3 + H8 + FL6 + FL7 -> FH3; FH1 + FH3 + FL9 -> FH4. FH4 + H11 -> FH5. |
 | [Physical validation](#flexible-assembly-physical-validation-bench-required) | FV1 can use measured coupons as soon as suitable samples and equipment are available. Join FV1 + FL9 at FV2. Neither FH5 nor the MVP printer check V3 substitutes for FV2 or blocks starting it. |
 
 **Clarify before running these gates:**
 
-- **FL6-FL9:** Define the local stitch/bond contact exclusions and penetration
+- **FL7-FL9:** Define the local stitch/bond contact exclusions and penetration
   limit before FL8.
   FL7's sliding-ply control can prescribe common curvature without solving
   contact (no dependency back on FL8). For FL9 fix the gusset geometry,
@@ -668,7 +668,7 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For t
 
 ## Flexible assembly logic (no FreeCAD)
 
-**Status:** FL1-FL5 are complete locally. FL6 and FL7 are the next offline tasks.
+**Status:** FL1-FL6 are complete locally. FL7 is the next offline task.
 These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known mesh domains; identify them as such.
 
 **Handoff:** the host supplies validated flat domains, registered bond patches, persistent instance/mark IDs, material choices and user supports. The logic consumes material-space coordinates in mm and returns per-instance deformed positions and named diagnostics. Neither a document object nor a viewport selection belongs in a solver input. Deformed coordinates never become inputs to flat printing.
@@ -736,8 +736,51 @@ instances recovered their posed rest shape, and zero iterations reported
 the loaded instance as unconverged. The baseline ran 133 tests with four
 optional skips. The targeted real-backend run passed seven tests including
 FL4 affine and standalone contact regressions; the long FL4 coupon was not
-re-run because its shell field expression was moved unchanged. Stitching,
-bonding, contact and host use remain unverified.
+re-run because its shell field expression was moved unchanged. The FL5 check
+did not exercise stitching, bonding, contact or host use.
+
+**FL6 oracle (local):** Pair authored punches at `0,3,6,9,12 mm` on
+the long edge of two 12 mm rectangles with different triangle partitions.
+Use opposed path travel and explicitly reverse B: the positions coincide
+in world X and the B punch numbers are `5,4,3,2,1` in A's order. Shorten B's
+span to 9 mm and verify that validation names the seam. Put the second
+edge-joined panel at 30 degrees about the common line: five point gaps must
+be below 0.1 mm, an off-seam point 4 mm from the axis must have 2 mm lift,
+and the solve must not force equal normals. The geometric checks use
+`1e-8 mm` for exact placements and do not require FreeCAD.
+
+**FL6 overlap and active solve (local, real backend):** With thicknesses 1
+and 2 mm, tie grain on A to flesh on B across the same five pairs. In a
+parallel fixture the faces coincide at 1.5 mm mid-surface spacing.
+Separately start B at 1.6 mm and solve (A has fixed-position supports);
+verify the 0.1 mm initial mismatch actually closes, without prescribing
+B's final angle because the stitch line leaves a hinge. In a tilted fixture,
+rotate B by 30 degrees about X and translate it by `(0,-0.5,sqrt(3)/2 + 0.5) mm`;
+its flesh-side line still coincides with A's grain side at `z=0.5 mm`.
+The parallel material line at `y=4 mm` is not joined and the two physical
+surfaces there differ by 2 mm in world Z. Check exact offsets within
+`1e-8 mm` in this unloaded fixture. For a tilted, nonzero thickness point
+evaluate the constraint Jacobian against a centered `1e-6 mm` numerical
+perturbation of the displacement coefficients, within `1e-7` per entry;
+the geometric normal must contribute to that derivative.
+
+**FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
+keeps the validated U3 order, binds on each rest mesh, and samples the actual
+finite-element surface. Overlap uses the selected face and half-thickness
+along the geometric normal with its derivative. The solver removes rigid
+modes once per unsupported stitched component; it adds no angle or area
+constraints. Newton correction damping does not relax the acceptance
+equations. Prepare a fresh seam preview when source definitions change.
+
+The [FL6 acceptance tests](../tests/test_flex_stitches.py) passed locally:
+the 30-degree edge opening and all five reversed pairs were preserved, the
+parallel overlap matched at 1.5 mm mid-surface spacing, and the 0.1 mm
+active misfit closed to a maximum gap below `1e-14 mm`. The tilted overlap
+left the off-seam surfaces 2 mm apart in Z, and the normal-dependent
+Jacobian matched the finite-difference oracle. All 12 targeted real-backend
+checks passed; the dependency-free baseline ran 134 tests with five
+optional skips. The long FL4 coupon, host integration and contact in a
+stitched assembly were not run for FL6.
 
 #### FL4 shell benchmark procedure
 
@@ -866,4 +909,4 @@ meshes and chart changes for directors near `-Z` have not been verified.
 No optional package is imported on normal workbench startup. Check the
 target host ABI and packaging separately in FH1.
 
-**Next by machine:** Offline, start FL6 with the selected backend; FL7 is independently ready. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
+**Next by machine:** Offline, start FL7 with the selected backend. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.

@@ -1,4 +1,4 @@
-"""Optional ordinary-Python shell equilibrium, before joins and contact."""
+"""Optional ordinary-Python shell equilibrium with ideal stitches, no contact."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -7,6 +7,9 @@ import warnings
 
 from .flex_material import ShellStiffness
 from .flex_mesh import DeformedPanel, MeshedPanel
+from .flex_stitches import (
+    StitchPairResult, StitchSeam, StitchSeamResult, _bind_seams, _CollapsedStitchFace, _ShellPoint,
+)
 from .transforms import Frame, RigidTransform, Vector3
 
 
@@ -27,6 +30,7 @@ class ShellPanel:
     mass_per_area_kg_mm2: float | None = None
     fixed_vertices: tuple[int, ...] = ()
     seed_z_mm: tuple[float, ...] = ()
+    thickness_mm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,7 @@ class EquilibriumResult:
     load_fraction: float
     converged: bool
     failure: str | None
+    stitches: tuple[StitchSeamResult, ...] = ()
 
 
 def _shell_fields(ng, displacement, director_parameters):
@@ -72,7 +77,7 @@ def _shell_fields(ng, displacement, director_parameters):
     return gradient, strain, curvature, shear
 
 
-def _layout(shell: ShellPanel, loaded: bool):
+def _layout(shell: ShellPanel, loaded: bool, gauge: bool):
     instance = shell.panel.instance.instance_id
     vertices, triangles = shell.panel.mesh.vertices, shell.panel.mesh.triangles
     incident = defaultdict(list)
@@ -109,7 +114,7 @@ def _layout(shell: ShellPanel, loaded: bool):
     fixed = shell.fixed_vertices
     if any(type(i) is not int or i not in used for i in fixed) or len(set(fixed)) != len(fixed):
         raise ValueError(f"{instance}: fixed vertices must be distinct mesh vertex indices")
-    if (loaded or fixed) and len(fixed) < 3:
+    if fixed and len(fixed) < 3:
         raise ValueError(f"{instance}: physical support requires three noncollinear fixed vertices")
 
     a, b = fixed[:2] if fixed else triangles[0][:2]
@@ -125,14 +130,14 @@ def _layout(shell: ShellPanel, loaded: bool):
     c = max(fixed or range(len(vertices)), key=offset)
     if offset(c) <= 1e-12 * length:
         raise ValueError(f"{instance}: physical support requires three noncollinear fixed vertices")
-    zero_seed = fixed or (a, b, c)
+    zero_seed = fixed or ((a, b, c) if gauge else ())
     seed = shell.seed_z_mm
     if seed and (len(seed) != len(vertices) or not all(map(math.isfinite, seed))):
         raise ValueError(f"{instance}: supply one finite seed Z offset in mm per vertex")
     if seed and any(seed[i] != 0 for i in zero_seed):
         raise ValueError(f"{instance}: seed must leave fixed or gauge vertices unchanged")
     boundary = tuple(edge for edge, sharing in incident.items() if len(sharing) == 1)
-    return boundary, (a, b, c, nx, ny)
+    return boundary, (a, b, c, nx, ny) if gauge else None
 
 
 class _PanelSystem:
@@ -142,7 +147,7 @@ class _PanelSystem:
 
         self.shell = shell
         vertices, triangles = shell.panel.mesh.vertices, shell.panel.mesh.triangles
-        boundary, (a, b, c, nx, ny) = layout
+        boundary, gauge = layout
         raw = netgen.Mesh(dim=2)
         raw.Add(netgen.FaceDescriptor(surfnr=1, domin=1, bc=1))
         points = [raw.Add(netgen.MeshPoint(netgen.Pnt(x, y, 0))) for x, y in vertices]
@@ -151,19 +156,24 @@ class _PanelSystem:
         for i, j in boundary:
             raw.Add(netgen.Element1D([points[i], points[j]], index=1))
         self.mesh = ng.Mesh(raw)
-        u_space = ng.H1(self.mesh, order=3) ** 3
-        self.space = ng.FESpace([u_space, ng.H1(self.mesh, order=3) ** 2])
-        self.vertex_dofs = [tuple(u_space.GetDofNrs(vertex)) for vertex in self.mesh.vertices]
-        self.u_size = u_space.ndof
+        self.elements = {frozenset(v.nr for v in element.vertices): element for element in self.mesh.Elements()}
+        self.scalar_space = ng.H1(self.mesh, order=3)
+        self.u_space = self.scalar_space ** 3
+        self.space = ng.FESpace([self.u_space, ng.H1(self.mesh, order=3) ** 2])
+        self.vertex_dofs = [tuple(self.u_space.GetDofNrs(vertex)) for vertex in self.mesh.vertices]
+        self.u_size = self.u_space.ndof
         eye = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
         if shell.fixed_vertices:
             rows = [(i, direction) for i in shell.fixed_vertices for direction in eye]
-        else:
+        elif gauge is not None:
             # At rest these remove the six rigid modes, not any director DOFs.
+            a, b, c, nx, ny = gauge
             rows = [(a, direction) for direction in eye] + [(b, (nx, ny, 0)), (b, eye[2]), (c, eye[2])]
+        else:
+            rows = []
         entries = [(row, dof, value) for row, (i, direction) in enumerate(rows)
                    for dof, value in zip(self.vertex_dofs[i], direction, strict=True) if value != 0]
-        r, col, values = zip(*entries, strict=True)
+        r, col, values = zip(*entries, strict=True) if entries else ((), (), ())
         self.constraints = coo_matrix((values, (r, col)), shape=(len(rows), self.space.ndof)).tocsc()
 
         u, directors = self.space.TrialFunction()
@@ -206,6 +216,8 @@ class _PanelSystem:
         hessian = coo_matrix((np.asarray(data), (np.asarray(rows), np.asarray(cols))),
                              shape=(self.space.ndof, self.space.ndof)).tocsc()
         hessian.eliminate_zeros()
+        if not len(self.multipliers):
+            return hessian
         return bmat([[hessian, self.constraints.T], [self.constraints, None]], format="csc")
 
     def result(self, ng, norms):
@@ -230,11 +242,35 @@ class _PanelSystem:
         return PanelEquilibrium(shape, *norms, peak, reactions)
 
 
+def _gauges(panels, seams, loaded):
+    neighbors = [set() for _ in panels]
+    for seam in seams:
+        a, b = seam.sides
+        neighbors[a].add(b)
+        neighbors[b].add(a)
+    gauges, remaining = set(), set(range(len(panels)))
+    while remaining:
+        first = min(remaining)
+        component, pending = {first}, [first]
+        while pending:
+            found = neighbors[pending.pop()] - component
+            component.update(found)
+            pending.extend(found)
+        remaining -= component
+        if not any(panels[i].fixed_vertices for i in component):
+            if loaded:
+                names = ", ".join(panels[i].panel.instance.instance_id for i in sorted(component))
+                raise ValueError(f"{names}: gravity requires physical support on the stitched component")
+            gauges.add(first)
+    return gauges
+
+
 def solve_shell_equilibrium(
-    panels: tuple[ShellPanel, ...], *, gravity_m_s2: Vector3 = (0, 0, 0),
+    panels: tuple[ShellPanel, ...], *, stitches: tuple[StitchSeam, ...] = (),
+    gravity_m_s2: Vector3 = (0, 0, 0),
     load_steps: int = 3, max_iterations: int = 30,
 ) -> EquilibriumResult:
-    """Solve disconnected shells in one load sequence; later tasks add join laws."""
+    """Solve shells in one load sequence, enforcing stitch coincidence at each pair."""
     if not panels or len({p.panel.instance.instance_id for p in panels}) != len(panels):
         raise ValueError("Supply at least one shell panel with unique instance IDs")
     if len(gravity_m_s2) != 3 or not all(map(math.isfinite, gravity_m_s2)):
@@ -242,12 +278,14 @@ def solve_shell_equilibrium(
     if type(load_steps) is not int or load_steps < 1 or type(max_iterations) is not int or max_iterations < 0:
         raise ValueError("Load steps must be positive and the Newton iteration budget nonnegative")
     loaded = any(gravity_m_s2)
-    layouts = tuple(_layout(panel, loaded) for panel in panels)
+    seams = _bind_seams(stitches, tuple(p.panel for p in panels), tuple(p.thickness_mm for p in panels))
+    gauges = _gauges(panels, seams, loaded)
+    layouts = tuple(_layout(panel, loaded, i in gauges) for i, panel in enumerate(panels))
     try:
         import ngsolve as ng
         from netgen import meshing
         import numpy as np
-        from scipy.sparse import block_diag
+        from scipy.sparse import block_diag, bmat, coo_matrix, diags
         from scipy.sparse.linalg import MatrixRankWarning, spsolve
     except ModuleNotFoundError as error:
         if error.name not in ("ngsolve", "netgen", "numpy", "scipy"):
@@ -257,32 +295,79 @@ def solve_shell_equilibrium(
     load = ng.Parameter(0)
     systems = tuple(_PanelSystem(ng, meshing, panel, layout, gravity_m_s2, load)
                     for panel, layout in zip(panels, layouts, strict=True))
+    ends = np.cumsum([s.space.ndof + len(s.multipliers) for s in systems])
+    offsets = (0, *ends[:-1])
+    point_pairs = tuple(
+        tuple((_ShellPoint(ng, systems[a], left, seam.offsets[0]),
+               _ShellPoint(ng, systems[b], right, seam.offsets[1])) for left, right in seam.pairs)
+        for seam in seams for a, b in (seam.sides,)
+    )
+    stitch_multipliers = np.zeros(3 * sum(map(len, point_pairs)))
+
+    def stitch_state():
+        rows, cols, data, gaps, outcomes = [], [], [], [], []
+        for seam, pairs in zip(seams, point_pairs, strict=True):
+            a, b = seam.sides
+            results = []
+            for (first, second), (left, right) in zip(seam.preview.pairs, pairs, strict=True):
+                p, jp = left.evaluate()
+                q, jq = right.evaluate()
+                gap = p - q
+                row = len(gaps)
+                for sample, derivative, i in ((left, jp, a), (right, -jq, b)):
+                    dofs = sample.dofs.ravel() + offsets[i]
+                    rows.extend(np.repeat(np.arange(row, row + 3), len(dofs)))
+                    cols.extend(np.tile(dofs, 3))
+                    data.extend(derivative.ravel())
+                gaps.extend(gap)
+                results.append(StitchPairResult(first, second, tuple(map(float, p)), tuple(map(float, q)),
+                                                float(np.linalg.norm(gap))))
+            outcomes.append(StitchSeamResult(seam.preview.proposal.seam_id, tuple(results)))
+        jacobian = coo_matrix((data, (rows, cols)), shape=(len(gaps), ends[-1])).tocsc()
+        jacobian.eliminate_zeros()
+        return jacobian, np.asarray(gaps), tuple(outcomes)
 
     def state():
+        jacobian, stitch_gaps, outcomes = stitch_state()
+        stitch_force = jacobian.T @ stitch_multipliers
         errors, norms, scaled = [], [], []
-        for system in systems:
+        for system, start in zip(systems, offsets, strict=True):
             residual, gap = system.errors()
+            residual += stitch_force[start:start + system.space.ndof]
             errors.append(np.concatenate((residual, gap)))
             norms.append((float(np.linalg.norm(residual[:system.u_size], np.inf)),
                           float(np.linalg.norm(residual[system.u_size:], np.inf)),
-                          float(np.linalg.norm(gap, np.inf))))
+                          float(np.max(np.abs(gap), initial=0))))
             scaled.extend((norms[-1][0] / _FORCE_TOL, norms[-1][1] / _MOMENT_TOL, norms[-1][2] / _GAP_TOL))
-        return errors, norms, float(np.linalg.norm(scaled, np.inf)) if np.all(np.isfinite(scaled)) else math.inf
+        scaled.extend(pair.gap_mm / _GAP_TOL for seam in outcomes for pair in seam.pairs)
+        merit = float(np.linalg.norm(scaled, np.inf)) if np.all(np.isfinite(scaled)) else math.inf
+        return errors, norms, merit, jacobian, stitch_gaps, outcomes
 
     failure = None
     steps = load_steps if loaded else 1
     for increment in range(1, steps + 1):
         fraction = increment / steps
         load.Set(fraction)
-        errors, norms, merit = state()
+        errors, norms, merit, jacobian, stitch_gaps, outcomes = state()
         for _ in range(max_iterations):
             if not math.isfinite(merit) or merit <= 1:
                 break
             tangent = block_diag([system.tangent() for system in systems], format="csc")
+            if len(stitch_multipliers):
+                # The offset Jacobian enters both force balance and the constraint rows.
+                # Use the shell Hessian as the quasi-Newton block for curved stitch constraints.
+                tangent = bmat([[tangent, jacobian.T], [jacobian, None]], format="csc")
+                # Stabilize the correction along free hinges and redundant multiplier modes.
+                # The residual and acceptance still use the exact, undamped equations.
+                shifts = np.full(tangent.shape[0], -1e-9)
+                for system, start in zip(systems, offsets, strict=True):
+                    shifts[start:start + system.space.ndof] = 1e-6
+                tangent += diags(shifts)
+            rhs = -np.concatenate((*errors, stitch_gaps))
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("error", MatrixRankWarning)
-                    correction = spsolve(tangent, -np.concatenate(errors))
+                    correction = spsolve(tangent, rhs)
             except MatrixRankWarning:
                 failure = "singular Newton tangent"
                 break
@@ -290,27 +375,33 @@ def solve_shell_equilibrium(
                 failure = "nonfinite Newton correction"
                 break
             storage = [(s.values.copy(), s.multipliers.copy()) for s in systems]
-            updates = np.split(correction, np.cumsum([len(error) for error in errors])[:-1])
+            previous_stitches = stitch_multipliers.copy()
+            *updates, stitch_update = np.split(correction, ends)
             for trial in range(16):
                 factor = 0.5**trial
                 for s, (previous, multipliers), update in zip(systems, storage, updates, strict=True):
                     s.values[:] = previous + factor * update[:s.space.ndof]
                     s.multipliers[:] = multipliers + factor * update[s.space.ndof:]
-                attempted = state()
+                stitch_multipliers[:] = previous_stitches + factor * stitch_update
+                try:
+                    attempted = state()
+                except _CollapsedStitchFace:
+                    continue
                 if attempted[2] < merit:
-                    errors, norms, merit = attempted
+                    errors, norms, merit, jacobian, stitch_gaps, outcomes = attempted
                     break
             else:
                 for s, (previous, multipliers) in zip(systems, storage, strict=True):
                     s.values[:], s.multipliers[:] = previous, multipliers
+                stitch_multipliers[:] = previous_stitches
                 failure = "Newton line search stalled"
                 break
         if merit > 1:
-            offenders = ", ".join(s.shell.panel.instance.instance_id
-                                  for s, (f, m, g) in zip(systems, norms, strict=True)
-                                  if not (f <= _FORCE_TOL and m <= _MOMENT_TOL and g <= _GAP_TOL))
+            offenders = [s.shell.panel.instance.instance_id for s, (f, m, g) in zip(systems, norms, strict=True)
+                         if not (f <= _FORCE_TOL and m <= _MOMENT_TOL and g <= _GAP_TOL)]
+            offenders.extend(seam.seam_id for seam in outcomes if any(not p.gap_mm <= _GAP_TOL for p in seam.pairs))
             failure = failure or ("iteration budget exhausted" if math.isfinite(merit) else "nonfinite residual")
-            failure = f"{offenders}: {failure} at load fraction {fraction:g}"
+            failure = f"{', '.join(offenders)}: {failure} at load fraction {fraction:g}"
             break
     return EquilibriumResult(tuple(s.result(ng, n) for s, n in zip(systems, norms, strict=True)),
-                             fraction, failure is None, failure)
+                             fraction, failure is None, failure, outcomes)
