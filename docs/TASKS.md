@@ -540,6 +540,14 @@ These are the decisions behind the [planned commands and panels](./INTERFACE-PLA
 
 **U5 implemented locally:** `preview_pattern_mark` returns a candidate flat definition for add/edit without mutating the original. Edits keep the existing mark kind and ID; the stitch-row and other mark preview tests passed in the 116-test local suite.
 
+### U6 test oracle
+
+- **Local:** Use a shell with a flesh-side adhesive zone and two instances of the same lining definition (A and B). Pick B and its whole grain face; verify the exact shell/B instance identities, source zone and `None` target zone even when a grain-side patch exists. With the patch explicitly selected, verify the resolved patch.
+- **Local:** Remove B, rebind B to the shell definition, or delete the selected patch. Each case must fail with the joint ID and the lost instance/binding or zone; it must not substitute A or a whole-face target.
+- **FreeCAD, open:** H8 must apply the resolved mate to the selected instances and measure real adhesive overlap, including cutouts.
+
+**U6 implemented locally:** `bind_glue_joint` accepts saved instance/definition picks as `PatternInstance` values and returns the resolved current identities and mate. `test_glue_binding_preserves_selected_lining_and_revalidates_its_links` passed in the 117-test local suite.
+
 ### What the FreeCAD implementer should plug in
 
 **All rows below: implement on the FreeCAD machine (No for offline implementation in this split).** Each H ID remains a separate task with its original acceptance checks below. The U IDs in this table are additional prerequisites for the corresponding host action; the L IDs are reusable logic, not new work.
@@ -602,4 +610,4 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction that d
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Next by machine:** Start U1 here (or U4 for the independent flat-print slice). L1-L39 are complete locally. On the FreeCAD machine start H0; do not wait for all U tasks to finish. V3 remains a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Next by machine:** L1-L39 and U1-U6 are complete locally. On the FreeCAD machine start H0, then follow the host prerequisites and command handoff above. V3 remains a separate physical acceptance check, not a local unit test or a proxy for H9.

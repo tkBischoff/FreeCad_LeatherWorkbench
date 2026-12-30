@@ -2,7 +2,9 @@ from dataclasses import asdict, replace
 import math
 import unittest
 
-from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_joint, summarize_adhesive_coverage
+from freecad.leatherworking.core.glue_joints import (
+    GlueJoint, bind_glue_joint, resolve_glue_joint, summarize_adhesive_coverage,
+)
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
     AlignmentMark, FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, SeamPath, StitchRow,
@@ -23,6 +25,32 @@ def rectangle(x, y, width, height):
 
 
 class PatternTests(unittest.TestCase):
+    def test_glue_binding_preserves_selected_lining_and_revalidates_its_links(self):
+        outline = rectangle(0, 0, 10, 10)
+        adhesive = GlueZone("adhesive", rectangle(1, 1, 8, 8), "flesh")
+        patch = GlueZone("patch", rectangle(2, 2, 6, 6), "grain")
+        shell = PatternPiece(PatternMetadata("shell", "Shell", "grain", 2), outline, glue_zones=(adhesive,))
+        lining = PatternPiece(PatternMetadata("lining", "Lining", "grain", 1), outline, glue_zones=(patch,))
+        source = PatternInstance("outer", "shell")
+        a = PatternInstance("lining-A", "lining")
+        b = PatternInstance("lining-B", "lining")
+        whole = GlueJoint("liner-bond", "adhesive", "flesh", "grain")
+        zoned = replace(whole, target_zone_id="patch")
+
+        result = bind_glue_joint(whole, source, b, (source, a, b), (shell, lining))
+        self.assertEqual((result.source, result.target), (source, b))
+        self.assertIs(result.mate.source_zone, adhesive)
+        self.assertIsNone(result.mate.target_zone)
+        result = bind_glue_joint(zoned, source, b, (source, a, b), (shell, lining))
+        self.assertIs(result.mate.target_zone, patch)
+        for instances, pieces, joint, message in (
+            ((source, a), (shell, lining), whole, "target.*missing instance 'lining-B'"),
+            ((source, a, replace(b, piece_id="shell")), (shell, lining), whole, "target.*'lining-B'.*'lining'.*'shell'"),
+            ((source, a, b), (shell, replace(lining, glue_zones=())), zoned, "piece 'lining'.*zone 'patch'.*missing"),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, f"liner-bond.*{message}"):
+                bind_glue_joint(joint, source, b, instances, pieces)
+
     def test_row_edit_previews_punches_without_touching_original_or_sibling(self):
         outline = rectangle(0, 0, 12, 6)
         path = Path((Line((0, 1), (12, 1)),))

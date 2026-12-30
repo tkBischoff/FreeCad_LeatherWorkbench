@@ -1,9 +1,12 @@
 """Resolve glue joint references without measuring or simulating adhesion."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 import math
 
-from .patterns import Face, GlueZone, PatternPiece, _require_text, _validate_face
+from .patterns import (
+    Face, GlueZone, PatternInstance, PatternPiece, _require_text, _validate_face, resolve_instance_piece,
+)
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,32 @@ def resolve_glue_joint(joint: GlueJoint, source: PatternPiece, target: PatternPi
     if joint.target_zone_id is not None:
         target_zone = zone_on(target, joint.target_zone_id, joint.target_face)
     return ResolvedGlueJoint(joint, source_zone, target_zone)
+
+
+@dataclass(frozen=True)
+class BoundGlueJoint:
+    source: PatternInstance
+    target: PatternInstance
+    mate: ResolvedGlueJoint
+
+
+def bind_glue_joint(
+    joint: GlueJoint,
+    source: PatternInstance,
+    target: PatternInstance,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
+) -> BoundGlueJoint:
+    """Revalidate both instance picks before resolving the faces and zones."""
+    def resolve(pick: PatternInstance, side: str) -> tuple[PatternInstance, PatternPiece]:
+        try:
+            return resolve_instance_piece(pick.instance_id, pick.piece_id, instances, pieces)
+        except ValueError as error:
+            raise ValueError(f"{joint.joint_id}, {side}: {error}") from error
+
+    source_instance, source_piece = resolve(source, "source")
+    target_instance, target_piece = resolve(target, "target")
+    return BoundGlueJoint(source_instance, target_instance, resolve_glue_joint(joint, source_piece, target_piece))
 
 
 @dataclass(frozen=True)
