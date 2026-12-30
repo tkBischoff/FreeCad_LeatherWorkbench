@@ -2,7 +2,7 @@ from dataclasses import replace
 import unittest
 
 from freecad.leatherworking.core.flex_equilibrium import _layout, _PanelSystem
-from tests.fl9_acceptance import _section_points, _sections, make_fixture, measure_profile
+from tests.unit.freecad.leatherworking.core.fl9_acceptance import _section_points, _sections, make_fixture, measure_profile
 
 
 class FlexibleFixtureTests(unittest.TestCase):

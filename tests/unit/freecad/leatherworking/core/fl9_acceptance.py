@@ -1,4 +1,4 @@
-"""Reproduce the offline FL9 acceptance gate: python -B -m tests.fl9_acceptance."""
+"""Reproduce the offline FL9 acceptance gate with ``python -m tests.unit.freecad.leatherworking.core.fl9_acceptance``."""
 
 from dataclasses import dataclass, replace
 import math
