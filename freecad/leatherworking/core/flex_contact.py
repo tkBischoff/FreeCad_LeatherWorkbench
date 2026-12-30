@@ -1,5 +1,6 @@
 """Frictionless thickness clearance on a piecewise-linear shell contact skin."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 import math
 
@@ -78,6 +79,31 @@ def _rest_near(ipc, np, a, b, distance):
                                        for i, j in _EDGES for k, l in _EDGES))
 
 
+def _local_rest_pairs(ipc, np, triangles, distance):
+    by_vertex = defaultdict(set)
+    for i, triangle in enumerate(triangles):
+        for vertex in triangle:
+            by_vertex[vertex].add(i)
+    neighbors = tuple(set().union(*(by_vertex[p] for p in triangle)) - {i}
+                      for i, triangle in enumerate(triangles))
+    nearby = [{i} for i in range(len(triangles))]
+    for i, first in enumerate(triangles):
+        for j in range(i + 1, len(triangles)):
+            if _rest_near(ipc, np, first, triangles[j], distance):
+                nearby[i].add(j)
+                nearby[j].add(i)
+    reached = []
+    for i, local in enumerate(nearby):
+        seen, pending = {i}, [i]
+        while pending:
+            fresh = (neighbors[pending.pop()] & local) - seen
+            seen.update(fresh)
+            pending.extend(fresh)
+        reached.append(seen)
+    # Proximity across a cut is not adjacency through material.
+    return ((i, j) for i, local in enumerate(reached) for j in local if j > i and i in reached[j])
+
+
 def _in_collar(triangle, a, b, radius):
     dx, dy = b[0] - a[0], b[1] - a[1]
     length2 = dx * dx + dy * dy
@@ -134,24 +160,34 @@ class _ContactPair:
                         disabled[min(u, v), max(u, v)] = False
 
         if i == j:
-            for ia, ta in enumerate(a.triangles):
-                for ib in range(ia + 1, len(a.triangles)):
-                    if _rest_near(ipc, np, ta, a.triangles[ib], self.minimum):
-                        disable(ia, ib)
+            for ia, ib in _local_rest_pairs(ipc, np, a.triangles, self.minimum):
+                disable(ia, ib)
             self.mesh.can_collide = ipc.make_sparse_filter(disabled, True)
         else:
             for side_a, side_b, regions in seams:
                 if {side_a, side_b} != {i, j}:
                     continue
                 side = 0 if i == side_a else 1
-                for start, end in regions:
-                    left = [ia for ia, t in enumerate(a.triangles)
-                            if _in_collar(t, start[side], end[side], 2 * self.minimum)]
-                    right = [ib for ib, t in enumerate(b.triangles)
-                             if _in_collar(t, start[1-side], end[1-side], 2 * self.minimum)]
+                radius = 2 * self.minimum
+                collars = tuple(
+                    ([ia for ia, t in enumerate(a.triangles) if _in_collar(t, start[side], end[side], radius)],
+                     [ib for ib, t in enumerate(b.triangles) if _in_collar(t, start[1-side], end[1-side], radius)])
+                    for start, end in regions
+                )
+                for left, right in collars:
                     for ia in left:
                         for ib in right:
                             disable(ia, len(a.triangles) + ib)
+                for k, ((_, shared), (start, _)) in enumerate(zip(regions, regions[1:])):
+                    if shared != start:
+                        continue
+                    # Two consecutive collars can meet at an intended common punch.
+                    for left, right in ((collars[k][0], collars[k+1][1]), (collars[k+1][0], collars[k][1])):
+                        for ia in left:
+                            if any(math.dist(p, shared[side]) <= radius for p in a.triangles[ia]):
+                                for ib in right:
+                                    if any(math.dist(p, shared[1-side]) <= radius for p in b.triangles[ib]):
+                                        disable(ia, len(a.triangles) + ib)
             for source, target, cells in bonds:
                 if {source, target} != {i, j}:
                     continue

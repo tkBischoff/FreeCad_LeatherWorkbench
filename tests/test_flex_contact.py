@@ -71,6 +71,56 @@ class RealIPCContactTests(unittest.TestCase):
         self.assertEqual((after.first_instance, after.second_instance), ("strip", "strip"))
         self.assertGreaterEqual(after.penetration_mm, 0.25 - 1e-8)
 
+    def test_self_contact_across_a_narrow_slot(self):
+        vertices = tuple((x, y) for y in (0, 3, 10, 20) for x in (0, 2, 2.5, 4.5))
+        triangles = tuple(tri for j in range(3) for i in range(3) if i != 1 or j == 0
+                          for a in (4*j + i,) for tri in ((a, a+1, a+5), (a, a+5, a+4)))
+        panel = MeshedPanel(PatternInstance("slotted", "slotted"), RestMesh(vertices, triangles, "grain"))
+
+        def surface(dx, dz):
+            return (ContactPanel(DeformedPanel(panel, tuple(
+                (x + (dx if x > 2 and y == 20 else 0), y, dz if x > 2 and y >= 10 else 0)
+                for x, y in vertices
+            )), 1),)
+
+        # A flat narrow slot is below the skin model's prescribed clearance.
+        # Start raised to isolate the swept crossing from that restriction.
+        start, end = surface(0, 2), surface(-0.75, 0)
+        self.assertEqual(inspect_shell_contact(start)[0].penetration_mm, 0)
+        self.assertGreater(inspect_shell_contact(end)[0].penetration_mm, 0)
+        self.assertFalse(is_shell_contact_step_clear(start, end))
+
+    def test_fine_flat_plate_retains_local_self_contact_exemptions(self):
+        vertices = tuple((x / 4, y / 4) for y in range(5) for x in range(5))
+        triangles = tuple(tri for j in range(4) for i in range(4)
+                          for a in (5*j + i,) for tri in ((a, a+1, a+6), (a, a+6, a+5)))
+        panel = MeshedPanel(PatternInstance("fine", "fine"), RestMesh(vertices, triangles, "grain"))
+
+        def surface(z):
+            return (ContactPanel(DeformedPanel(panel, tuple((x, y, z) for x, y in vertices)), 1),)
+
+        self.assertEqual(inspect_shell_contact(surface(0))[0].penetration_mm, 0)
+        self.assertTrue(is_shell_contact_step_clear(surface(0), surface(2)))
+
+    def test_adjacent_edge_collars_admit_the_shared_punch_only_locally(self):
+        ipc, np = _ipc()
+        a = ((0, 0), (1, 25), (0, 25))
+        b = ((0, 25), (1, 25), (0, 50))
+        remote = ((10, 0), (11, 0), (10, 1))
+        skins = (_Skin("a", 1, (a, remote)), _Skin("b", 1, (b, remote)))
+        punches = tuple(((0, y), (0, y)) for y in (0, 25, 50))
+        seam = (0, 1, tuple(zip(punches, punches[1:])))
+        p = np.array([(*xy, 0) for xy in (*a, *remote)] +
+                     [(0, y, x) for x, y in b] + [(*xy, 2) for xy in remote], dtype=float)
+        unjoined = next(pair for pair in _pairs(ipc, np, skins, ContactSettings()) if pair.names == ("a", "b"))
+        self.assertAlmostEqual(unjoined.diagnose(p, inspect_intersections=True).penetration_mm, 1, delta=1e-8)
+        joined = next(pair for pair in _pairs(ipc, np, skins, ContactSettings(), (seam,)) if pair.names == ("a", "b"))
+        self.assertEqual(joined.diagnose(p, inspect_intersections=True).penetration_mm, 0)
+        self.assertTrue(joined.continuous(p, p))
+        q = p.copy()
+        q[-3:, 2] = -2
+        self.assertFalse(joined.continuous(p, q))
+
     def test_join_exemptions_do_not_mask_remote_faces(self):
         ipc, np = _ipc()
         near = ((0, 0), (0.5, 0), (0, 0.5))

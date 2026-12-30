@@ -848,10 +848,15 @@ force; outside the band there must be no contact force.
 
 **FL8 exclusion and approximation policy (local):** Use triangle skins
 sampled from the finite-element surface. On one panel suppress shared
-corners/edges and rest triangles within one thickness of each other.
+corners/edges and rest triangles within one thickness of each other only
+when each triangle can reach the other through material triangles inside
+its own thickness neighborhood. Flat opposite banks of a slot narrower
+than the thickness can therefore be infeasible for this skin model.
 On different panels suppress only matched local neighborhoods of a named
 join: for an edge seam a collar of twice the required pair separation
-around corresponding seam segments, for overlap stitches the same collar
+around corresponding seam segments (including consecutive collars when
+both triangles have a corner within this radius of their common punch),
+for overlap stitches the same collar
 around corresponding punches, and for glue triangles wholly in registered
 cells and near one another in the same registered rest coordinates. Do
 not suppress a partially covered triangle or exclude an entire joined
@@ -873,6 +878,21 @@ reports clearance in mm (or `None` outside the diagnostic band), penetration,
 barrier activity, and net force on the first panel in N. Without settings
 the solver does not load IPC or apply contact.
 
+**FL8-R1 oracle (local; real IPC):** Mesh a U-shaped 1 mm-thick panel
+with 2 mm-wide arms and a 0.5 mm slot above the bridge. Raise the moving
+arm's tip region 2 mm out of plane so the arms start clear. Bring that
+region back into plane while moving its tip 0.75 mm across the slot.
+The tips overlap in their final plane by 0.25 mm: inspection must report
+penetration and the swept step must be rejected. A flat, finely meshed
+plate without a slot must still be clear and admit a rigid translation.
+
+At an edge join with matched punches at 0, 25 and 50 mm, use the two
+right-angle triangles in the FL9 diagnostic below. Their common punch
+is intended to coincide; inspection must report zero penetration and
+CCD must permit the stationary state. As a control, the same triangles
+without a join must report 1 mm penetration. Move a separate off-collar
+triangle through its counterpart and require CCD to reject the sweep.
+
 The [FL8 tests](../tests/test_flex_contact.py) verified the parallel
 clearances, a swept crossing, returning-strip self-contact, and remote
 collisions outside the seam and glue masks. The 10 x 10 mm supported fixture
@@ -885,6 +905,10 @@ was rejected before loading, naming both panels and a `-0.5 mm` clearance.
 All 21 targeted checks passed with the real backends; the ordinary Python
 suite ran 137 tests with eight optional skips. The sleeve, bag, FreeCAD,
 and physical acceptance gates remain open.
+
+**FL8-R1 result:** All eight targeted contact tests passed with IPC Toolkit
+1.6.2 and NGSolve 6.2.2608, including all three regression cases above.
+The ordinary Python suite passed (139 tests, eight optional skips).
 
 **FL9 oracle (local):** Use 200 x 100 and 230 x 100 mm sleeve panels,
 with 25 mm punch pitch on each 100 mm side. Add a flat four-edged lens
