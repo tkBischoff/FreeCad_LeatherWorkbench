@@ -486,7 +486,7 @@ All acceptance examples below are **Local** and use the tolerances above unless 
 
 ## Interface logic tasks (no FreeCAD required)
 
-**All U tasks are pending.** These are the missing decisions behind the [planned commands and panels](./INTERFACE-PLAN.md), not another implementation of L1-L39. U1 is the recommended starting point; U2, U4, U5 and U6 are also ready. None depends on H0. For each task, record its oracle before coding, implement only that ID, run the README unittest command and commit the tested contract. Compare IDs, counts and ordering exactly; use `1e-9` mm for the numerical examples unless a different tolerance is specified.
+These are the decisions behind the [planned commands and panels](./INTERFACE-PLAN.md), not another implementation of L1-L39. Completion evidence is recorded below each oracle. None depends on H0. For each task, record its oracle before coding, implement only that ID, run the README unittest command and commit the tested contract. Compare IDs, counts and ordering exactly; use `1e-9` mm for the numerical examples unless a different tolerance is specified.
 
 | ID / implement without FreeCAD? | Depends on | Input -> output for the future panel | Local acceptance example |
 |---|---|---|---|
@@ -498,6 +498,14 @@ All acceptance examples below are **Local** and use the tolerances above unless 
 | U6: Bind a glue joint to the picked instances **Yes** | L6, L16, L30, L31 | Given two instance/definition references and a `GlueJoint`, resolve exactly those definitions before resolving faces and zones. Return instance identities and the resolved mate for placement/inspection. Reuse existing resolution rules; no overlap computation here. | Choose lining instance B of two identical linings and a whole-face target. The result identifies B and no target zone. Removing B, rebinding B to a different definition, or deleting an explicitly selected zone produces a joint-specific error, never a fallback to lining A or the whole face. |
 
 **Handoff between machines:** Put typed inputs/results and decisions in [core](../freecad/leatherworking/core/) with ordinary Python tests. At completion, record the callable, a passing example/test and the remaining H check under the task. On the host, translate document selections/properties into those inputs; use results for both temporary preview and acceptance, revalidating if the source changed. The host owns translated labels, real geometry picks, topology, transactions, recompute, persistence and rendering. Do not make a fake FreeCAD document, generic UI framework or second PDF renderer to finish a local task.
+
+### U1 test oracle
+
+- **Local:** Use a 10 x 10 mm square starting east, datum 0 mm and pitch 5 mm. From 35 to 10 mm positive, expect 15 mm and punches 8, 1, 2, 3 at 35, 0, 5, 10 mm. With a 15 mm straight partner at pitch 5 mm, compare ordered punch numbers before and after reversing B (1, 2, 3, 4 versus 4, 3, 2, 1). Negative gives 25 mm and distances 35, 30, 25, 20, 15, 10 mm; pairing must report a length mismatch. Compare lengths within `1e-9` mm and order exactly.
+- **Local:** Change the square row pitch to 4 mm; the saved 35 mm punch is missing and pairing must name that endpoint. Existing non-wrapped span tests must still pass.
+- **FreeCAD, open:** H3 must verify the saved direction and punch correspondence after reopening the document.
+
+**U1 implemented locally:** `pair_saved_row_punches` returns both span lengths and ordered original punch identities; `pair_saved_seam` still returns the local XY pairs. `test_saved_loop_direction_keeps_ordered_punches_and_revalidates` passed in the 110-test local suite.
 
 ### What the FreeCAD implementer should plug in
 

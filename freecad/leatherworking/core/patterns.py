@@ -153,6 +153,11 @@ class LoopPunchSpan:
     punches: tuple[RowPunch, ...]
 
 
+def loop_travel_distance(start: float, end: float, length: float, *, positive: bool) -> float:
+    delta = end - start if positive else start - end
+    return delta if delta >= 0 else length + delta
+
+
 def select_loop_punches(
     row: StitchRow, *, start: float, end: float, direction: Literal["positive", "negative"],
 ) -> LoopPunchSpan:
@@ -171,8 +176,7 @@ def select_loop_punches(
         raise ValueError(f"{row.mark_id}: loop endpoints must be distinct punches")
 
     def travel(distance: float) -> float:
-        delta = distance - start if direction == "positive" else start - distance
-        return delta if delta >= 0 else length + delta
+        return loop_travel_distance(start, distance, length, positive=direction == "positive")
 
     span_length = travel(end)
     selected: dict[float, RowPunch] = {}

@@ -100,7 +100,7 @@ def feasible_stitch_counts(
     first: SeamSpan, second: SeamSpan, *, min_pitch: float, max_pitch: float, tolerance: float,
 ) -> Iterator[StitchCountOption]:
     """List ascending shared counts whose reported pitches are in the inclusive mm interval."""
-    _validate_seam_lengths(first, second, tolerance)
+    validate_seam_lengths(first.name, first.length, second.name, second.length, tolerance)
     if not (0 < min_pitch <= max_pitch < math.inf):
         raise ValueError("Pitch range must be finite, positive and ordered")
     a, b = Fraction(first.length), Fraction(second.length)
@@ -122,14 +122,27 @@ def feasible_stitch_counts(
     return options()
 
 
-def _validate_seam_lengths(first: SeamSpan, second: SeamSpan, tolerance: float) -> None:
+def validate_seam_lengths(
+    first_name: str, first_length: float, second_name: str, second_length: float, tolerance: float,
+) -> None:
     if not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("Seam tolerance must be finite and nonnegative")
-    if abs(first.length - second.length) > tolerance:
+    if abs(first_length - second_length) > tolerance:
         raise ValueError(
             f"Seam span lengths differ by more than {tolerance:g} mm: "
-            f"{first.name} ({first.length:g} mm), {second.name} ({second.length:g} mm)"
+            f"{first_name} ({first_length:g} mm), {second_name} ({second_length:g} mm)"
         )
+
+
+def validate_paired_travel(
+    first_name: str, first: Sequence[float], second_name: str, second: Sequence[float], tolerance: float,
+) -> None:
+    for index, (a, b) in enumerate(zip(first, second, strict=True), start=1):
+        if abs(a - b) > tolerance:
+            raise ValueError(
+                f"{first_name} and {second_name}: stitch {index} "
+                f"travel distances differ by more than {tolerance:g} mm"
+            )
 
 
 def pair_seam_stitches(
@@ -152,7 +165,7 @@ def pair_seam_stitches(
     """
     if type(stitch_count) is not int or stitch_count < 2:
         raise ValueError("Seam stitch count must be an integer of at least two")
-    _validate_seam_lengths(first, second, tolerance)
+    validate_seam_lengths(first.name, first.length, second.name, second.length, tolerance)
 
     first_positions = _seam_positions(first, stitch_count, tolerance, first_manual)
     second_positions = _seam_positions(second, stitch_count, tolerance, second_manual)
@@ -162,12 +175,10 @@ def pair_seam_stitches(
         second_start = second.end
 
     if first_manual is not None or second_manual is not None:
-        for index, (a, b) in enumerate(zip(first_positions, second_positions), start=1):
-            if abs(abs(a - first.start) - abs(b - second_start)) > tolerance:
-                raise ValueError(
-                    f"{first.name} and {second.name}: stitch {index} "
-                    f"travel distances differ by more than {tolerance:g} mm"
-                )
+        validate_paired_travel(
+            first.name, tuple(abs(a - first.start) for a in first_positions),
+            second.name, tuple(abs(b - second_start) for b in second_positions), tolerance,
+        )
 
     return tuple(
         (first.path.point_at_distance(a), second.path.point_at_distance(b))

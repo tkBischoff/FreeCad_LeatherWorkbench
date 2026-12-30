@@ -2,10 +2,14 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from .paths import Point
-from .patterns import PatternInstance, PatternPiece, StitchRow, select_row_punches
-from .stitches import SeamSpan, pair_seam_stitches
+from .patterns import (
+    PatternInstance, PatternPiece, RowPunch, StitchRow, loop_travel_distance,
+    select_loop_punches, select_row_punches,
+)
+from .stitches import validate_paired_travel, validate_seam_lengths
 
 
 class SeamReferenceError(ValueError):
@@ -63,6 +67,83 @@ class SavedSeamSpan:
     row: SeamRowReference
     start: float
     end: float
+    loop_direction: Literal["positive", "negative"] | None = None
+
+
+@dataclass(frozen=True)
+class ResolvedRowSpan:
+    name: str
+    length: float
+    punches: tuple[RowPunch, ...]
+    circuit: float | None = None
+    positive: bool = True
+
+    def travel(self, *, reverse: bool = False) -> tuple[float, ...]:
+        ordered = self.punches[::-1] if reverse else self.punches
+        length = self.circuit
+        if length is None:
+            return tuple(abs(punch.distance - ordered[0].distance) for punch in ordered)
+        positions = tuple(0 if punch.distance == length else punch.distance for punch in ordered)
+        return tuple(
+            loop_travel_distance(positions[0], position, length, positive=self.positive != reverse)
+            for position in positions
+        )
+
+
+def _current_row_span(saved: SavedSeamSpan, row: StitchRow) -> ResolvedRowSpan:
+    name = f"piece {saved.row.piece_id!r}, row {row.mark_id!r}"
+    try:
+        if saved.loop_direction is not None:
+            span = select_loop_punches(row, start=saved.start, end=saved.end, direction=saved.loop_direction)
+            return ResolvedRowSpan(
+                name, span.length, span.punches, row.path.length, saved.loop_direction == "positive",
+            )
+        for endpoint in (saved.start, saved.end):
+            if not 0 <= endpoint <= row.path.length:
+                raise ValueError(f"endpoint {endpoint:g} mm is outside the {row.path.length:g} mm path")
+        punches = select_row_punches(row, start=saved.start, end=saved.end)
+        return ResolvedRowSpan(name, abs(saved.end - saved.start), punches)
+    except ValueError as error:
+        raise SeamReferenceError(f"{name}: {error}") from error
+
+
+@dataclass(frozen=True)
+class SavedRowPairing:
+    first_length: float
+    second_length: float
+    pairs: tuple[tuple[RowPunch, RowPunch], ...]
+
+
+def _pair_row_spans(
+    first: ResolvedRowSpan, second: ResolvedRowSpan, *, reverse_second: bool, tolerance: float,
+) -> SavedRowPairing:
+    validate_seam_lengths(first.name, first.length, second.name, second.length, tolerance)
+    if len(first.punches) != len(second.punches):
+        raise ValueError(f"{second.name}: expected {len(first.punches)} manual stitch marks")
+    right = second.punches[::-1] if reverse_second else second.punches
+    validate_paired_travel(first.name, first.travel(), second.name, second.travel(reverse=reverse_second), tolerance)
+    return SavedRowPairing(first.length, second.length, tuple(zip(first.punches, right, strict=True)))
+
+
+def pair_saved_row_punches(
+    seam_id: str,
+    first: SavedSeamSpan,
+    second: SavedSeamSpan,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
+    *,
+    reverse_second: bool,
+    tolerance: float,
+) -> SavedRowPairing:
+    """Revalidate both spans and retain the original punch identities in pair order."""
+    first_row, second_row = resolve_seam_rows(seam_id, first.row, second.row, instances, pieces)
+    try:
+        return _pair_row_spans(
+            _current_row_span(first, first_row), _current_row_span(second, second_row),
+            reverse_second=reverse_second, tolerance=tolerance,
+        )
+    except ValueError as error:
+        raise SeamReferenceError(f"{seam_id}: {error}") from error
 
 
 def pair_saved_seam(
@@ -76,25 +157,10 @@ def pair_saved_seam(
     tolerance: float,
 ) -> tuple[tuple[Point, Point], ...]:
     """Revalidate both saved spans against current rows, retaining existing punches."""
-    first_row, second_row = resolve_seam_rows(seam_id, first.row, second.row, instances, pieces)
-
-    def current_span(saved: SavedSeamSpan, row: StitchRow) -> tuple[SeamSpan, tuple[float, ...]]:
-        name = f"piece {saved.row.piece_id!r}, row {row.mark_id!r}"
-        for endpoint in (saved.start, saved.end):
-            if not 0 <= endpoint <= row.path.length:
-                raise ValueError(f"{name}: endpoint {endpoint:g} mm is outside the {row.path.length:g} mm path")
-        punches = select_row_punches(row, start=saved.start, end=saved.end)
-        return SeamSpan(name, row.path, saved.start, saved.end), tuple(punch.distance for punch in punches)
-
-    try:
-        first_span, first_marks = current_span(first, first_row)
-        second_span, second_marks = current_span(second, second_row)
-        return pair_seam_stitches(
-            first_span, second_span, stitch_count=len(first_marks), reverse_second=reverse_second,
-            tolerance=tolerance, first_manual=first_marks, second_manual=second_marks,
-        )
-    except ValueError as error:
-        raise ValueError(f"{seam_id}: {error}") from error
+    pairing = pair_saved_row_punches(
+        seam_id, first, second, instances, pieces, reverse_second=reverse_second, tolerance=tolerance,
+    )
+    return tuple((a.point, b.point) for a, b in pairing.pairs)
 
 
 def _unique[T](matches: Sequence[T], context: str, description: str) -> T:

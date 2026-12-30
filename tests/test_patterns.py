@@ -11,7 +11,7 @@ from freecad.leatherworking.core.patterns import (
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.seam_references import (
-    SavedSeamSpan, SeamReferenceError, SeamRowReference, pair_saved_seam, resolve_seam_rows,
+    SavedSeamSpan, SeamReferenceError, SeamRowReference, pair_saved_row_punches, pair_saved_seam, resolve_seam_rows,
 )
 from freecad.leatherworking.core.tile_layout import PaperSize
 
@@ -344,3 +344,33 @@ class SeamReferenceTests(unittest.TestCase):
             pair(pocket, resize(back, 20, pitch=4, start_inset=2))
         self.assertEqual(pair(pocket, back), expected)
         self.assertEqual((first.start, first.end, second.start, second.end), (2, 18, 2, 18))
+
+    def test_saved_loop_direction_keeps_ordered_punches_and_revalidates(self):
+        square = rectangle(0, 0, 10, 10)
+        loop = StitchRow("edge", square, pitch=5, loop_datum=0)
+        pocket = replace(self.pocket, stitch_rows=(loop,))
+        first = SavedSeamSpan(self.first, 35, 10, "positive")
+        second = SavedSeamSpan(self.second, 0, 15)
+
+        def pair(a=first, source=pocket, *, length=15, reverse=False):
+            straight = StitchRow("edge", Path((Line((0, 0), (length, 0)),)), pitch=5)
+            return pair_saved_row_punches(
+                "loop-seam", a, second if length == 15 else replace(second, end=length),
+                (self.front, self.rear), (source, replace(self.back, stitch_rows=(straight,))),
+                reverse_second=reverse, tolerance=1e-9,
+            )
+
+        for reverse, numbers in ((False, (1, 2, 3, 4)), (True, (4, 3, 2, 1))):
+            result = pair(reverse=reverse)
+            self.assertAlmostEqual(result.first_length, 15, delta=1e-9)
+            self.assertEqual(tuple(a.distance for a, _ in result.pairs), (35, 0, 5, 10))
+            self.assertEqual(tuple(a.number for a, _ in result.pairs), (8, 1, 2, 3))
+            self.assertEqual(tuple(b.number for _, b in result.pairs), numbers)
+        negative = replace(first, loop_direction="negative")
+        result = pair(negative, length=25)
+        self.assertAlmostEqual(result.first_length, 25, delta=1e-9)
+        self.assertEqual(tuple(a.distance for a, _ in result.pairs), (35, 30, 25, 20, 15, 10))
+        with self.assertRaisesRegex(SeamReferenceError, "loop-seam.*lengths differ"):
+            pair(negative)
+        with self.assertRaisesRegex(SeamReferenceError, "loop-seam.*35 mm is not an existing punch"):
+            pair(source=replace(pocket, stitch_rows=(replace(loop, pitch=4),)))
