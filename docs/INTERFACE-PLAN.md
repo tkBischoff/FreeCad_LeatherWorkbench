@@ -33,6 +33,8 @@ Keep [GUI registration](../freecad/leatherworking/init_gui.py) responsible for c
 
 ## Verification and handoff
 
+The [FreeCAD-only interaction tasks (H12-H14)](./TASKS.md#freecad-only-interface-interactions) cover first-use selection guidance, opening the correct editor from the model tree, and cleaning up seam picks and preview graphics. Run them on the host alongside the feature tasks; a local widget double cannot exercise these interactions.
+
 | Environment | Setup and observable result |
 |---|---|
 | **Local, no FreeCAD** | For future code changes run `python -B -m unittest discover -s tests -v`. Use doubles only to check our wiring: a disabled command does not edit the document; cancel does not call the commit/export path; definition IDs, not instance counts or labels, reach print planning. These checks cannot verify actual widgets, kernel operations or PDF scale. |
