@@ -1,0 +1,81 @@
+import math
+import unittest
+
+from freecad.leatherworking.core.paths import Arc, Line, Path
+from freecad.leatherworking.core.patterns import FoldLine, GlueZone, PatternMetadata, PatternPiece, StitchRow
+from freecad.leatherworking.core.print_geometry import map_tile_geometry
+from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
+from freecad.leatherworking.core.tile_layout import PaperSize, Rect
+
+
+def rectangle(x, y, width, height):
+    a, b, c, d = (x, y), (x + width, y), (x + width, y + height), (x, y + height)
+    return Path((Line(a, b), Line(b, c), Line(c, d), Line(d, a)))
+
+
+def example_piece():
+    return PatternPiece(
+        PatternMetadata("body", "Body", face="grain", thickness=1, mirrored=True),
+        rectangle(0, 0, 250, 80),
+        cutouts=(Path((Arc((173, 40), 4, 0, math.tau),)),),
+        stitch_rows=(StitchRow("stitch", Path((Arc((173, 50), 4, 0, -math.pi / 2),)), pitch=math.pi),),
+        folds=(FoldLine("fold", Line((170, 20), (176, 20))),),
+        glue_zones=(GlueZone("glue", rectangle(170, 25, 4, 2), "flesh"),),
+    )
+
+
+class PrintGeometryTests(unittest.TestCase):
+    def setUp(self):
+        self.piece = example_piece()
+        plan = build_print_plan(
+            (PrintPiece("Body", Rect(0, 0, 250, 80), mirrored=True),), PaperSize.A4
+        )
+        self.tiles = tuple(page.tile for page in plan.tiles)
+        self.pages = tuple(map_tile_geometry(self.piece, tile) for tile in self.tiles)
+
+    def assertCoordinates(self, actual, expected):
+        for value, reference in zip(actual, expected, strict=True):
+            self.assertAlmostEqual(value, reference, delta=1e-9)
+
+    def test_geometry_is_translated_at_one_to_one_and_clip_is_separate(self):
+        first, second = self.pages
+        self.assertEqual(first.clip, Rect(16, 193, 194, 273))
+        self.assertEqual(second.clip, Rect(16, 193, 98, 273))
+        for page, start in ((first, (16, 193)), (second, (-152, 193))):
+            bottom, right, *_ = page.outline.segments
+            self.assertCoordinates(bottom.start, start)
+            self.assertAlmostEqual(bottom.length, 250, delta=1e-9)
+            self.assertAlmostEqual(right.length, 80, delta=1e-9)
+
+    def test_curves_and_punches_match_in_the_shared_overlap(self):
+        diagonal = math.sqrt(8)
+        punches = ((177, 50), (173 + diagonal, 50 - diagonal), (173, 46))
+        for page, tx, cutout_center, stitch_center in (
+            (self.pages[0], 16, (189, 233), (189, 243)),
+            (self.pages[1], -152, (21, 233), (21, 243)),
+        ):
+            (cutout,) = page.cutouts[0].segments
+            (row,) = page.stitch_rows
+            (stitch,) = row.path.segments
+            for segment, center, sweep in (
+                (cutout, cutout_center, math.tau), (stitch, stitch_center, -math.pi / 2),
+            ):
+                self.assertIsInstance(segment, Arc)
+                self.assertCoordinates(segment.center, center)
+                self.assertEqual((segment.radius, segment.start_angle, segment.sweep), (4, 0, sweep))
+            self.assertEqual(row.mark_id, "stitch")
+            for (x, y), source in zip(row.punches, punches, strict=True):
+                self.assertCoordinates((x - tx, y - 193), source)
+                self.assertTrue(page.clip.x_min <= x <= page.clip.x_max)
+
+    def test_fold_and_glue_preserve_mark_identity_and_face(self):
+        first = self.pages[0]
+        (fold,) = first.folds
+        (glue,) = first.glue_zones
+        self.assertEqual(fold.mark_id, "fold")
+        self.assertCoordinates(fold.line.start, (186, 213))
+        self.assertCoordinates(fold.line.end, (192, 213))
+        self.assertEqual((glue.mark_id, glue.face), ("glue", "flesh"))
+        self.assertCoordinates(glue.region.segments[0].start, (186, 218))
+        self.assertCoordinates(self.piece.folds[0].line.start, (170, 20))
+        self.assertCoordinates(self.piece.glue_zones[0].region.segments[0].start, (170, 25))

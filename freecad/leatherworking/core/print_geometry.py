@@ -1,0 +1,60 @@
+"""Translate flat pattern geometry into a tile's millimetre page coordinates."""
+
+from dataclasses import dataclass
+
+from .paths import Arc, Line, Path, Point
+from .patterns import FoldLine, GlueZone, PatternPiece
+from .tile_layout import Rect, Tile
+
+
+@dataclass(frozen=True)
+class TileStitchRow:
+    mark_id: str
+    path: Path
+    punches: tuple[Point, ...]
+
+
+@dataclass(frozen=True)
+class TileGeometry:
+    """Unclipped page-space geometry and the clip a renderer should apply."""
+
+    clip: Rect
+    outline: Path
+    cutouts: tuple[Path, ...]
+    stitch_rows: tuple[TileStitchRow, ...]
+    folds: tuple[FoldLine, ...]
+    glue_zones: tuple[GlueZone, ...]
+
+
+def map_tile_geometry(piece: PatternPiece, tile: Tile) -> TileGeometry:
+    """Translate a piece into one of its tiles without resizing or reflecting it."""
+    dx, dy = tile.translation
+
+    def point_at_page(point: Point) -> Point:
+        return point[0] + dx, point[1] + dy
+
+    def line_at_page(line: Line) -> Line:
+        return Line(point_at_page(line.start), point_at_page(line.end))
+
+    def path_at_page(path: Path) -> Path:
+        return Path(tuple(
+            Arc(point_at_page(segment.center), segment.radius, segment.start_angle, segment.sweep)
+            if isinstance(segment, Arc) else line_at_page(segment)
+            for segment in path.segments
+        ))
+
+    return TileGeometry(
+        clip=tile.page_clip,
+        outline=path_at_page(piece.outline),
+        cutouts=tuple(path_at_page(cutout) for cutout in piece.cutouts),
+        stitch_rows=tuple(
+            TileStitchRow(
+                row.mark_id, path_at_page(row.path), tuple(point_at_page(point) for point in row.points())
+            )
+            for row in piece.stitch_rows
+        ),
+        folds=tuple(FoldLine(fold.mark_id, line_at_page(fold.line)) for fold in piece.folds),
+        glue_zones=tuple(
+            GlueZone(zone.mark_id, path_at_page(zone.region), zone.face) for zone in piece.glue_zones
+        ),
+    )

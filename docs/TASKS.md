@@ -172,6 +172,18 @@ All checks are **Local**. Use 0.000000001 mm and rad as numerical assertion tole
 | Same chain, but the last join A←C also requires a quarter turn about `+X`, with references on that axis | The references coincide, but the relative rotation error is `pi/2`. The later join is reported and C retains its original orientation. |
 | Duplicate or blank instance/join IDs, unknown endpoints or anchor, self joins, empty reference pairs, or negative/nonfinite tolerances | Reject with `ValueError` rather than choosing an ambiguous placement or dropping invalid input. |
 
+### L12 test oracle
+
+**Status: complete.** The three L12 cases in [test_print_geometry.py](../tests/test_print_geometry.py) passed locally on Python 3.14 and 3.15. Clipping and vector PDF output still need H9.
+
+All checks are **Local**, in millimetres, with an absolute tolerance of 0.000000001 mm. Tiles use the existing page-space translation and clip, without cropping or resampling the source curves. The caller supplies the tile for the correct piece.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| A `250×80` mm outline at `(0,0)`, printed on A4 with the L5 defaults | Column clips start at `x=0` and `x=168`, so translations are `(16,193)` and `(-152,193)`. Page clips are `(16,193)–(194,273)` and `(16,193)–(98,273)`. The untrimmed outline still spans `250×80` mm on both pages; clipping is the renderer's responsibility. |
+| Circular cutout centred at `(173,40)` with radius 4 mm; separate clockwise quarter stitch arc centred at `(173,50)` with radius 4 mm, start angle 0 and pitch `pi` | Both arcs retain centre-relative geometry, radius and sweep. Cutout centres reach `(189,233)` and `(21,233)`. The three source punch positions are `(177,50)`, `(173+sqrt(8),50-sqrt(8))`, and `(173,46)`. Both tile views map them by their translations, and subtracting either translation gives the same source points. |
+| Fold from `(170,20)` to `(176,20)` and flesh-side glue boundary starting at `(170,25)` on the same piece, with the piece labeled mirrored | First-tile fold endpoints reach `(186,213)` and `(192,213)` and the glue boundary starts at `(186,218)`. Mark IDs and glue face are preserved. Mirrored metadata does not reflect geometry a second time; the source points and geometry remain unchanged. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
@@ -201,4 +213,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Next in the backlog:** L1–L11 are complete. L12 (print geometry mapping) is next; L13 follows it. H0 is the first FreeCAD handoff and can proceed independently on the target host. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Next in the backlog:** L1–L12 are complete. L13 (wallet-pocket integration fixture) is next. H0 is the first FreeCAD handoff and can proceed independently on the target host. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
