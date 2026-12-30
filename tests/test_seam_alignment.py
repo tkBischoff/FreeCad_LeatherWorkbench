@@ -1,11 +1,12 @@
 import math
 import unittest
 
-from freecad.leatherworking.core.paths import Arc, Path
-from freecad.leatherworking.core.patterns import StitchRow, pair_stitch_rows
+from freecad.leatherworking.core.paths import Arc, Line, Path
+from freecad.leatherworking.core.patterns import AlignmentMark, StitchRow, pair_stitch_rows
 from freecad.leatherworking.core.seam_alignment import (
     StraightSeam,
     align_straight_seam,
+    check_seam_orientation,
     inspect_punch_pairs,
     seam_endpoint_gaps,
 )
@@ -107,3 +108,27 @@ class SeamAlignmentTests(unittest.TestCase):
                 inspect_punch_pairs(pairs, identity, lifted, tolerance=tolerance)
         with self.assertRaisesRegex(ValueError, "at least one"):
             inspect_punch_pairs((), identity, lifted, tolerance=1)
+
+    def test_registration_detects_orientation_only_when_designated(self):
+        path = Path((Line((0, 0), (12, 0)),))
+        first, second = StitchRow("front", path, pitch=3), StitchRow("back", path, pitch=3)
+        marks = AlignmentMark("front-datum", (3, 0)), AlignmentMark("back-datum", (9, 0))
+        for reverse, second_pair in ((False, 4), (True, 2)):
+            with self.subTest(reverse=reverse):
+                pairs = pair_stitch_rows(first, second, reverse_second=reverse, tolerance=1e-9)
+                self.assertIsNone(check_seam_orientation("join", pairs, tolerance=1e-9))
+                check = check_seam_orientation("join", pairs, registration=marks, tolerance=1e-9)
+                self.assertIsNotNone(check)
+                assert check is not None
+                self.assertEqual((check.seam_id, check.first_mark_id, check.second_mark_id),
+                                 ("join", "front-datum", "back-datum"))
+                self.assertEqual((check.first_pair, check.second_pair, check.matches), (2, second_pair, reverse))
+                self.assertEqual(pairs[1], ((3, 0), (9 if reverse else 3, 0)))
+
+    def test_registration_requires_one_punch_for_each_mark(self):
+        pairs = (((0, 0), (0, 0)), ((3, 0), (3, 0)), ((6, 0), (6, 0)))
+        for center, tolerance, message in (((3, 1), 1e-9, "no punch"), ((3, 0), 3, "more than one punch")):
+            marks = AlignmentMark("front-datum", center), AlignmentMark("back-datum", (3, 0))
+            with self.subTest(center=center, tolerance=tolerance):
+                with self.assertRaisesRegex(ValueError, f"join.*front-datum.*{message}"):
+                    check_seam_orientation("join", pairs, registration=marks, tolerance=tolerance)

@@ -122,6 +122,17 @@ All checks are **Local**, in millimetres within `1e-9`. H2 still owns topology a
 | Put a 4 mm pitch row from `(2,0)` to `(6,0)` on a `20×10` mm outline. Compare point mode with 1.5 mm round holes. | Point mode prints two punches and no cut circles. Hole mode prints two full cut circles of radius 0.75 mm at the original centres after undoing the tile translation, no dot punches, and the same stitch path and seam correspondence. Its print bounds extend down to `-0.75` mm. |
 | Choose a zero, negative or nonfinite hole diameter. | Reject with `ValueError` naming the affected row. |
 
+### L23 test oracle: seam orientation against named marks
+
+**Status: complete locally.** [The registration-pair checks](../tests/test_seam_alignment.py) passed in the 82-test local suite. H3 and H5 remain open.
+
+All checks are **Local**. Use `1e-9` mm to locate named mark centres among the paired punches on each side.
+
+| Setup | Expected result and verification |
+|---|---|
+| Pair two 12 mm horizontal rows with punches at `0,3,6,9,12` mm. Name the first-side mark at 3 mm `front-datum` and the second-side mark at 9 mm `back-datum`. | As-directed order yields a mismatch naming the seam, both marks, and pair numbers 2 and 4. Explicitly reversing the second order yields a verified match at pair 2. Inspection does not reverse or rewrite any pairs. |
+| Supply no designated pair, a designated mark off its row, or a tolerance that matches more than one punch for a mark. | No designation returns not evaluated. Missing and ambiguous marks produce explicit errors naming the seam and mark, without a success result or nearest-mark fallback. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

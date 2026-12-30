@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import math
 
 from .paths import Point
+from .patterns import AlignmentMark
 from .transforms import Frame, RigidTransform, Vector3
 
 
@@ -116,3 +117,47 @@ def inspect_punch_pairs(
             raise ValueError(f"Punch pair {index}: gap must be finite")
         checks.append(PunchPairCheck(a, b, gap, gap > tolerance))
     return tuple(checks)
+
+
+@dataclass(frozen=True)
+class SeamOrientationCheck:
+    seam_id: str
+    first_mark_id: str
+    second_mark_id: str
+    first_pair: int
+    second_pair: int
+
+    @property
+    def matches(self) -> bool:
+        return self.first_pair == self.second_pair
+
+
+def check_seam_orientation(
+    seam_id: str,
+    pairs: Sequence[tuple[Point, Point]],
+    *,
+    registration: tuple[AlignmentMark, AlignmentMark] | None = None,
+    tolerance: float,
+) -> SeamOrientationCheck | None:
+    """Compare designated local marks against existing one-based punch pair numbers."""
+    if not seam_id.strip():
+        raise ValueError("Seam ID must not be blank")
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError(f"{seam_id}: registration tolerance must be finite and nonnegative")
+    if registration is None:
+        return None
+
+    def pair_number(mark: AlignmentMark, side: int) -> int:
+        matches = [
+            index for index, pair in enumerate(pairs, start=1)
+            if math.dist(pair[side], mark.center) <= tolerance
+        ]
+        if len(matches) != 1:
+            problem = "no punch" if not matches else "more than one punch"
+            raise ValueError(f"{seam_id}: registration mark {mark.mark_id!r} matches {problem}")
+        return matches[0]
+
+    first, second = registration
+    return SeamOrientationCheck(
+        seam_id, first.mark_id, second.mark_id, pair_number(first, 0), pair_number(second, 1)
+    )
