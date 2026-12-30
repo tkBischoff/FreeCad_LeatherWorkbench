@@ -5,7 +5,7 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 ## Open tasks: dependencies and execution order
 
 Offline, **FL9** has reproducible fixtures, but its solver acceptance is blocked. Independently,
-**H0** passed on Linux FreeCAD 26.3 using a fresh profile; **FV1** is ready at the leather bench.
+**H0 and H1** passed on Linux FreeCAD 26.3 using a fresh profile; **FV1** is ready at the leather bench.
 L1-L39, U1-U6 and FL1-FL8 are
 already verified locally. None of the flexible work gates the rigid MVP.
 
@@ -14,7 +14,7 @@ one runnable order per track, not a requirement to finish unrelated branches:
 
 | Track | Order and handoffs |
 |---|---|
-| [MVP host and release](#freecad-integration-tasks) | Start H0, H1. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
+| [MVP host and release](#freecad-integration-tasks) | H0 and H1 passed. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
 | [MVP samples and release](#end-to-end-verification-and-release-tasks) | H5 + H11 -> V1 (wallet); V1 + H6 + H8 + H10 -> V2 (pouch and lining). From V2, R1 (documentation/metadata) and V3 (physical printing) can proceed independently. Join both at R2 for the clean-install check, after H12-H14 have also passed. |
 | [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL8 passed locally. FL9 remains open pending contact-compatible seam closure and converged fixture runs. |
 | [Flexible host](#flexible-assembly-integration-freecad-required) | FH1 tests the selected backend in the host; FH2 needs H1/H4 and tested rest geometry, not a selected solver. FH2 + H3 + H8 + FL6 + FL7 -> FH3; FH1 + FH3 + FL9 -> FH4. FH4 + H11 -> FH5. |
@@ -288,7 +288,7 @@ These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fr
 
 ### H1 test oracle: create and persist a pattern definition
 
-**Status: open.** Use the verified Linux FreeCAD 26.3 host for geometry-kernel, command, recompute, undo, and document-persistence acceptance. Ordinary-Python checks cover command wiring only; they do not stand in for kernel or `.FCStd` behavior.
+**Status: complete on Linux FreeCAD 26.3.** The command, geometry-kernel validation, source recompute, undo, and `.FCStd` persistence checks passed on the verified host. Ordinary-Python checks cover command wiring only; they do not stand in for kernel or document behavior.
 
 | Setup | Expected result and independent basis |
 |---|---|
@@ -300,7 +300,7 @@ These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fr
 
 Use the FreeCAD kernel for planar, wire, face and self-intersection validation. Geometry comparisons use `1e-6` mm and area comparisons use `1e-6` mm²; inspect wire counts, property values, source identity and undo/save outcomes exactly.
 
-**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Host progress: the user edited the source sketch and recomputed; the pattern width followed the sketch change, undo restored the prior width, and save/reopen preserved the pattern. The circular cutout passed in FreeCAD: the pattern face reported two wires and area `787.4336293856408` mm² for the 40 x 20 mm rectangle with a radius-2 mm hole. Open and tangent contours were rejected with named errors. A planar bow-tie was rejected as an invalid outline, and a closed nonplanar wire was rejected with the kernel error `Wires are not coplanar`. Nondefault face, quantity, thickness and mirrored metadata survived save/reopen. Planar subelement selection now succeeds; the user's 40 x 20 x 5 mm box face pattern had one wire and area `200` mm², matching a 40 x 5 mm side face. The 40 x 20 mm face and rotated-plane normalization remain unverified.
+**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Host acceptance passed: source sketch edits recomputed the pattern, undo restored the prior width, and save/reopen preserved the pattern and nondefault face, quantity, thickness and mirrored metadata. The 40 x 20 mm rectangle with a radius-2 mm circular cutout produced two wires and area `787.4336293856408` mm². Open, tangent, self-intersecting and nonplanar contours were rejected with piece-specific errors. Selecting a planar face subelement from a box succeeded; the selected 40 x 5 mm side produced one wire and area `200` mm². The user confirmed that a 40 x 20 mm sketch on the XZ plane mapped into local XY as expected.
 
 ### L1 test oracle
 
@@ -641,7 +641,7 @@ Add menu/toolbar/context entries with the H task that delivers each working comm
 
 ## FreeCAD integration tasks
 
-**Implementation environment: FreeCAD required for every H task; none can be completed offline. H0 is complete; H1-H14 remain pending.** Continue with H1 on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
+**Implementation environment: FreeCAD required for every H task; none can be completed offline. H0 and H1 are complete; H2-H14 remain pending.** Continue with H2 or another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
 
 | ID | Depends on | Test environment | Deliverable and acceptance |
 |---|---|---|---|
