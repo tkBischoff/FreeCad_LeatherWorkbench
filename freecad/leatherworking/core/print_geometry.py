@@ -51,10 +51,13 @@ def map_tile_geometry(piece: PatternPiece, tile: Tile, *, include_glue: bool = T
     return TileGeometry(
         clip=tile.page_clip,
         outline=path_at_page(piece.outline),
-        cutouts=tuple(path_at_page(cutout) for cutout in piece.cutouts),
+        cutouts=tuple(path_at_page(cutout) for cutout in piece.cutouts) + tuple(
+            path_at_page(Path((hole,))) for row in piece.stitch_rows for hole in row.cut_holes()
+        ),
         stitch_rows=tuple(
             TileStitchRow(
-                row.mark_id, path_at_page(row.path), tuple(point_at_page(point) for point in row.points())
+                row.mark_id, path_at_page(row.path),
+                tuple(point_at_page(point) for point in row.points()) if row.hole_diameter is None else (),
             )
             for row in piece.stitch_rows
         ),

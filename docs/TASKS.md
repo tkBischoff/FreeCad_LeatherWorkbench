@@ -111,6 +111,17 @@ All checks are **Local**. Compare travel and points within `1e-9` mm and punch c
 | Use the same square with datum 35 and pitch 6. | Distances in travel order are `(35,1,7,13,19,25,31)`, with source points `(0,5)`, `(1,0)`, `(7,0)`, `(10,3)`, `(10,9)`, `(5,10)`, `(0,9)` and a 4 mm closing gap. Pitch 45 puts one mark at the datum with a 40 mm closing gap. |
 | Request loop mode on an open path, use a datum outside `[0,40)`, or combine loop mode with explicit distances or nonzero insets. | Reject with `ValueError`. Without loop mode, the existing fixed-pitch endpoint behavior remains unchanged. Wrap-aware seam pairing is separate; whole-row pairing reports a loop instead of treating wrapped distances as an open span. |
 
+### L22 test oracle: point marks versus round cut holes
+
+**Status: complete locally.** [The round-hole print and correspondence check](../tests/test_print_geometry.py) passed in the 80-test local suite. H2 and H9 remain open.
+
+All checks are **Local**, in millimetres within `1e-9`. H2 still owns topology and actual material removal.
+
+| Setup | Expected result and verification |
+|---|---|
+| Put a 4 mm pitch row from `(2,0)` to `(6,0)` on a `20×10` mm outline. Compare point mode with 1.5 mm round holes. | Point mode prints two punches and no cut circles. Hole mode prints two full cut circles of radius 0.75 mm at the original centres after undoing the tile translation, no dot punches, and the same stitch path and seam correspondence. Its print bounds extend down to `-0.75` mm. |
+| Choose a zero, negative or nonfinite hole diameter. | Reject with `ValueError` naming the affected row. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

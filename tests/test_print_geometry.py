@@ -160,6 +160,38 @@ class PrintGeometryTests(unittest.TestCase):
             with self.subTest(center=center, size=size), self.assertRaisesRegex(ValueError, "datum"):
                 AlignmentMark("datum", center, half_size=size)
 
+    def test_round_cut_holes_replace_dots_but_keep_row_centres(self):
+        dots = StitchRow("edge", Path((Line((2, 0), (6, 0)),)), pitch=4)
+        holes = replace(dots, hole_diameter=1.5)
+        piece = PatternPiece(self.piece.metadata, rectangle(0, 0, 20, 10), stitch_rows=(dots,))
+        cut_piece = replace(piece, stitch_rows=(holes,))
+        for definition in (piece, cut_piece):
+            printed = PrintPiece.from_pattern(definition)
+            (page,) = build_print_plan((printed,), PaperSize.A4).tiles
+            geometry = map_tile_geometry(definition, page.tile)
+            (row,) = geometry.stitch_rows
+            self.assertEqual(row.path.length, 4)
+            dx, dy = page.tile.translation
+            expected = ((2, 0), (6, 0))
+            if definition is piece:
+                self.assertEqual(geometry.cutouts, ())
+                self.assertEqual(tuple((x - dx, y - dy) for x, y in row.punches), expected)
+            else:
+                self.assertEqual(row.punches, ())
+                self.assertEqual(printed.bounds, Rect(0, -0.75, 20, 10))
+                for cutout, center in zip(geometry.cutouts, expected, strict=True):
+                    (circle,) = cutout.segments
+                    self.assertIsInstance(circle, Arc)
+                    self.assertEqual((circle.radius, circle.sweep), (0.75, math.tau))
+                    self.assertCoordinates((circle.center[0] - dx, circle.center[1] - dy), center)
+        self.assertEqual(
+            pair_stitch_rows(dots, holes, reverse_second=False, tolerance=0),
+            (((2, 0), (2, 0)), ((6, 0), (6, 0))),
+        )
+        for diameter in (0, -1, math.inf, math.nan):
+            with self.subTest(diameter=diameter), self.assertRaisesRegex(ValueError, "edge.*diameter"):
+                replace(dots, hole_diameter=diameter)
+
     def test_explicit_punches_pair_in_reverse_but_print_in_source_order(self):
         first = StitchRow(
             "rightward", Path((Line((170, 40), (176, 40)),)), explicit_distances=(0, 1, 4, 6)

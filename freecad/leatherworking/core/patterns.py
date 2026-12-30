@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Literal
 
-from .paths import Line, Path, Point
+from .paths import Arc, Line, Path, Point
 from .stitches import SeamSpan, loop_pitch_travel, pair_seam_stitches, pitch_distances
 
 
@@ -63,9 +63,12 @@ class StitchRow:
     end_inset: float = 0
     explicit_distances: tuple[float, ...] | None = field(default=None, kw_only=True)
     loop_datum: float | None = field(default=None, kw_only=True)
+    hole_diameter: float | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         _require_text(self.mark_id, "mark_id")
+        if self.hole_diameter is not None and not 0 < self.hole_diameter / 2 < math.inf:
+            raise ValueError(f"{self.mark_id}: cut hole diameter must give a finite positive radius in mm")
         if self.loop_datum is not None:
             if not 0 <= self.loop_datum < self.path.length:
                 raise ValueError(f"{self.mark_id}: loop datum must be within one circuit")
@@ -98,6 +101,12 @@ class StitchRow:
 
     def points(self) -> Iterator[Point]:
         return (self.path.point_at_distance(distance) for distance in self.distances())
+
+    def cut_holes(self) -> Iterator[Arc]:
+        """Return full cut circles at the authoritative row centres in hole mode."""
+        if self.hole_diameter is not None:
+            for center in self.points():
+                yield Arc(center, self.hole_diameter / 2, 0, math.tau)
 
     @property
     def closing_gap(self) -> float | None:
