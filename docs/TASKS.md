@@ -300,7 +300,7 @@ These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fr
 
 Use the FreeCAD kernel for planar, wire, face and self-intersection validation. Geometry comparisons use `1e-6` mm and area comparisons use `1e-6` mm²; inspect wire counts, property values, source identity and undo/save outcomes exactly.
 
-**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Host progress: the user edited the source sketch and recomputed; the pattern width followed the sketch change, undo restored the prior width, and save/reopen preserved the pattern. The circular cutout passed in FreeCAD: the pattern face reported two wires and area `787.4336293856408` mm² for the 40 x 20 mm rectangle with a radius-2 mm hole. Invalid-outline rejection remains open.
+**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Host progress: the user edited the source sketch and recomputed; the pattern width followed the sketch change, undo restored the prior width, and save/reopen preserved the pattern. The circular cutout passed in FreeCAD: the pattern face reported two wires and area `787.4336293856408` mm² for the 40 x 20 mm rectangle with a radius-2 mm hole. An open sketch was rejected with a named contour error and no pattern object. Nonplanar, touching-contour, and self-intersection rejection remain open.
 
 ### L1 test oracle
 
