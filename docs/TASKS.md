@@ -4,9 +4,9 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 ## Open tasks: dependencies and execution order
 
-Three tasks can move now, on different equipment: **FL4** in ordinary Python
-(resume the shell coupon, not backend selection), **H0** on the target FreeCAD
-machine, and **FV1** at the leather bench. L1-L39, U1-U6 and FL1-FL3 are
+Three tasks can move now, on different equipment: **FL5** in ordinary Python,
+**H0** on the target FreeCAD machine, and **FV1** at the leather bench.
+L1-L39, U1-U6 and FL1-FL4 are
 already verified locally. None of the flexible work gates the rigid MVP.
 
 The **Depends on** cells below are acceptance prerequisites. The following is
@@ -16,15 +16,12 @@ one runnable order per track, not a requirement to finish unrelated branches:
 |---|---|
 | [MVP host and release](#freecad-integration-tasks) | Start H0, H1. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
 | [MVP samples and release](#end-to-end-verification-and-release-tasks) | H5 + H11 -> V1 (wallet); V1 + H6 + H8 + H10 -> V2 (pouch and lining). From V2, R1 (documentation/metadata) and V3 (physical printing) can proceed independently. Join both at R2 for the clean-install check, after H12-H14 have also passed. |
-| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4 -> FL5. From FL5 build FL6 (stitches) and FL7 (bonds) independently; both must pass before FL8 (contact), then FL9 (sleeve and bag). FL4's affine and IPC checks do not unlock FL5. |
+| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4 passed the shell benchmarks, so start FL5. From FL5 build FL6 (stitches) and FL7 (bonds) independently; both must pass before FL8 (contact), then FL9 (sleeve and bag). |
 | [Flexible host](#flexible-assembly-integration-freecad-required) | FH1 tests the selected backend in the host; FH2 needs H1/H4 and tested rest geometry, not a selected solver. FH2 + H3 + H8 + FL6 + FL7 -> FH3; FH1 + FH3 + FL9 -> FH4. FH4 + H11 -> FH5. |
 | [Physical validation](#flexible-assembly-physical-validation-bench-required) | FV1 can use measured coupons as soon as suitable samples and equipment are available. Join FV1 + FL9 at FV2. Neither FH5 nor the MVP printer check V3 substitutes for FV2 or blocks starting it. |
 
 **Clarify before running these gates:**
 
-- **FL4:** Use the fixed [shell benchmark procedure](#fl4-shell-benchmark-procedure)
-  before collecting backend results. The setup is specified; the solve and
-  acceptance checks remain open.
 - **FL5-FL9:** Put force/moment residual limits in the FL5 oracle; define the
   local stitch/bond contact exclusions and penetration limit before FL8.
   FL7's sliding-ply control can prescribe common curvature without solving
@@ -671,7 +668,8 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For t
 
 ## Flexible assembly logic (no FreeCAD)
 
-**Status:** FL1-FL3 are complete locally. FL4 has preliminary backend evidence but is blocked on the shell benchmarks; FL5-FL9 depend on that gate. These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known triangulated domains; identify them as such.
+**Status:** FL1-FL4 are complete locally. FL5 is the next offline task.
+These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known mesh domains; identify them as such.
 
 **Handoff:** the host supplies validated flat domains, registered bond patches, persistent instance/mark IDs, material choices and user supports. The logic consumes material-space coordinates in mm and returns per-instance deformed positions and named diagnostics. Neither a document object nor a viewport selection belongs in a solver input. Deformed coordinates never become inputs to flat printing.
 
@@ -716,6 +714,18 @@ solve or missing bending-energy evaluation is not a pass.
 These are synthetic numerical acceptance limits, not leather-model accuracy
 claims. Record all three resolutions for each run, including failed cases.
 
+For the NGSolve trial, use cubic quadrilateral surface and director fields
+with an extensible, geometrically nonlinear director shell. Use a fixed
+transverse shear stiffness of `1000 N/mm` (a numerical trial parameter, not
+calibrated leather). Check the rigid rotation and the cylinder using both the
+prescribed surface and its rotated unit director. For equilibrium require the
+assembled mixed residual infinity norm (raw coefficients in the declared
+mm/N system) to be at most `1e-7`; record it separately from the angular
+and energy errors. Use the same perturbed cylindrical seed for all three
+material cases and continue in stiffness contrast, without prescribing either
+segment's rotation. Read the interface tangent by averaging the two element
+traces across the width; use the single interior trace at an end.
+
 The following are part of the task definitions above. Equations are reference models for synthetic checks, not a requirement to implement a particular paper or a claim that real leather is isotropic. Use mm, N, N mm and radians internally. Derive expected numbers independently of the backend; record mesh resolution, boundary conditions, strain convention and tolerances before running a benchmark.
 
 | Task | Mathematics to implement or verify |
@@ -753,7 +763,7 @@ The following are part of the task definitions above. Equations are reference mo
 
 **FV1 calibration oracle:** for a slender, laterally free strip in small-deflection cantilever bending, `B=P L³/(3 delta)` from a transverse tip force `P` and tip displacement `delta`. Synthetic `P=0.1 N, L=30 mm, delta=0.3 mm` gives `B=3000 N mm²`; it is a strip value, not plate `D11`. For an independent small-strain uniaxial tensile coupon with free lateral contraction, `E t=(P/w)/(delta_L/L)`; `P=2 N`, `w=10 mm`, 1% extension gives `20 N/mm`. Use slopes over a repeatable small-load range, record clamp compliance, grain direction and loading/unloading scatter. The two scalar tests alone do not identify Poisson ratio, anisotropy or nonlinear behavior. **FV2:** on held-out sections report signed depth bias and maximum absolute error per panel and chord, alongside replicate spread; do not refit those samples or average away a failed panel.
 
-**Local evidence:** FL1's strip benchmark, FL2's material profiles and FL3's rest mesh/landmark checks passed. The baseline suite ran 131 tests with two optional checks skipped. All 131 passed in an isolated Windows x64 CPython 3.14 environment with both candidate packages.
+**Local evidence:** FL1's strip benchmark, FL2's material profiles and FL3's rest mesh/landmark checks passed. FL4 verification is recorded below.
 
 **FL3-R1 oracle (local; depends on FL3):** On the FL3 ring, accept the inner
 square as a cutout in either traversal order and reject the outer square in
@@ -765,7 +775,29 @@ sampling checks must still pass.
 rejections and the coordinate-count checks. Baseline: 132 tests, two
 optional backend checks skipped.
 
-**FL4 candidate evidence (not selection):**
+### FL4 backend evidence
+
+**Decision: FL4 complete locally.** Select **NGSolve 6.2.2608 with SciPy
+1.18.1** for offline FL5 shell equilibrium. This is a feasibility decision,
+not a shipped dependency or proof of arbitrary-panel accuracy. IPC Toolkit
+remains a separate contact candidate for FL8, not part of this shell solver.
+
+Windows x64, CPython 3.14.10; rotations are left/right in degrees, energy is
+in N mm, and the residual column is the largest mixed residual infinity
+norm over the three solves at that resolution.
+
+| h (mm) | Equal | Left 8x stiffer | Right 8x stiffer | Cylinder energy | Max residual |
+|---|---|---|---|---:|---:|
+| 5 | 15.00001 / 14.99999 | 3.34459 / 26.65541 | 26.65543 / 3.34457 | 1.599998851 | `1.39e-9` |
+| 2.5 | 15.00001 / 14.99999 | 3.35163 / 26.64837 | 26.64838 / 3.35162 | 1.599999921 | `1.32e-9` |
+| 1.25 | 15.00001 / 14.99999 | 3.36460 / 26.63540 | 26.63540 / 3.36460 | 1.599999995 | `4.57e-8` |
+
+The maximum finest-mesh angle error was 0.0313 degrees and the maximum
+final-refinement change was 0.0130 degrees (both below 0.2 degrees).
+Cylinder energy changed by less than `8e-8 N mm` on the last refinement.
+The rigid rotation, uniform extension and standalone IPC tests also passed.
+With the optional packages, all 134 tests passed (about 22 minutes for the
+suite on this machine); the baseline ran 132 with three optional skips.
 
 **FL4-R1 oracle (local; partial FL4 contact check):** Move the upper triangle
 from `z=2` to `z=1` mm without crossing the lower triangle at `z=0`. Minimum
@@ -773,14 +805,21 @@ separation over the step is 1 mm: IPC must accept the step at zero clearance
 and reject that same step when 1.5 mm clearance is required.
 
 **FL4-R1 result:** Passed with IPC Toolkit 1.6.2 on Windows CPython 3.14.
-The dependency-free baseline ran 132 tests with two optional skips. This
-checks uniform clearance only; the FL4 shell benchmark remains open.
+This verifies uniform clearance only, not a coupled contact solve.
 
 | Candidate | Verified locally | Remaining gap |
 |---|---|---|
-| [NGSolve 6.2.2608](https://pypi.org/project/ngsolve/) (LGPL-2.1-only wheel metadata) | Windows CPython 3.14 wheel imports; triangular finite-element affine checks match the strain/stretch oracle. Its [nonlinear shell example](https://docu.ngsolve.org/ngs24/SaS/nonlinear_Koiter_Naghdi_shell.html) documents a mixed formulation with assembled sparse systems and edge bending. | The affine check is kinematics only. A reproducible shell solve must implement the specified end-rotation and free-translation conditions, independent membrane/bending coefficients, and verify rotation and cylindrical energy under refinement. No verified coupling to contact. |
+| [NGSolve 6.2.2608](https://pypi.org/project/ngsolve/) (LGPL-2.1-only wheel metadata) | Windows x64 CPython 3.14 wheel imports; triangular affine checks match the strain/stretch oracle, and the [director-shell trial](../tests/test_flex_shell.py) assembles nonlinear kinematics and solves the constrained coupon with independent membrane/bending coefficients. This trial uses a director field, not the edge-bending discretization in the [upstream example](https://docu.ngsolve.org/ngs24/SaS/nonlinear_Koiter_Naghdi_shell.html). | Host ABI, triangular shell meshes, deployment and coupling to contact require separate verification. |
 | [IPC Toolkit 1.6.2](https://ipctk.xyz/index.html) ([MIT](https://github.com/ipc-sim/ipc-toolkit/blob/main/LICENSE)) | Windows CPython 3.14 wheel imports; the swept-triangle check detects the crossing with clear endpoints. The toolkit supplies CCD and barrier derivatives, not a shell solver. | Need a verified integration with shell degrees of freedom, per-pair thickness and constrained stitch/bond interfaces. A uniform-offset triangle query is not FL8. |
 
-To reproduce the partial FL4 checks, install `ngsolve==6.2.2608` and `ipctk==1.6.2` in an isolated CPython 3.14 environment and run `python -B -m unittest discover -s tests -p test_flex_backend.py -v` there. No optional package is imported on normal workbench startup. Neither candidate is adopted; check the target host ABI and packaging separately in FH1 if a backend passes FL4.
+To reproduce the FL4 checks, install `ngsolve==6.2.2608`, `scipy==1.18.1`
+and `ipctk==1.6.2` in an isolated Windows x64 CPython 3.14 environment. Run
+`python -B -m unittest discover -s tests -p "test_flex_*.py" -v`. The coupon
+uses the consistent Newton tangent assembled by NGSolve, with global
+Lagrange multipliers and SciPy's sparse direct solve (SuperLU in the tested
+environment). The benchmark uses quadrilaterals; arbitrary triangular panel
+meshes and chart changes for directors near `-Z` have not been verified.
+No optional package is imported on normal workbench startup. Check the
+target host ABI and packaging separately in FH1.
 
-**Next by machine:** Offline, implement and verify the FL4 shell coupon before starting FL5. On the FreeCAD machine start H0 and follow the MVP host dependencies. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
+**Next by machine:** Offline, start FL5 with the selected backend. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.

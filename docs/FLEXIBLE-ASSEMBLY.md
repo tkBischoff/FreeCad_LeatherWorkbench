@@ -36,7 +36,7 @@ Initially model an intact bond applied with registered flat faces. It can then *
 
 Track implementation separately in the [ordinary-Python backlog](./TASKS.md#flexible-assembly-logic-no-freecad), the [deferred FreeCAD backlog](./TASKS.md#flexible-assembly-integration-freecad-required) and the [physical validation backlog](./TASKS.md#flexible-assembly-physical-validation-bench-required). B1-B6 below are design milestones; FL, FH and FV are the individual implementation and acceptance task IDs.
 
-All stages below are **proposed**, not implementation or verification claims. Numeric thresholds below are starting gates for synthetic tests, not leather manufacturing tolerances.
+The stages below describe the design milestones; see the backlog for verification status and [the offline shell benchmark results](./TASKS.md#fl4-backend-evidence). Numeric thresholds below are starting gates for synthetic tests, not leather manufacturing tolerances.
 
 | Stage / environment | Deliverable and independent check |
 |---|---|
