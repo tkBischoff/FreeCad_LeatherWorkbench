@@ -2,7 +2,7 @@ from dataclasses import asdict, replace
 import math
 import unittest
 
-from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_joint
+from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_joint, summarize_adhesive_coverage
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
     FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow,
@@ -202,6 +202,28 @@ class GlueJointTests(unittest.TestCase):
             resolve_glue_joint(named, source, replace(target, glue_zones=()))
         with self.assertRaisesRegex(ValueError, "bond.*patch.*grain, not flesh"):
             resolve_glue_joint(replace(named, target_face="flesh"), source, target)
+
+    def test_adhesive_coverage_keeps_inclusive_allowance_and_missing_measurements(self):
+        for allowance, warns in ((15, False), (14, True)):
+            report = summarize_adhesive_coverage(200, 185, allowable_uncovered_area=allowance)
+            assert report is not None
+            self.assertAlmostEqual(report.uncovered_area, 15, delta=1e-9)
+            self.assertAlmostEqual(report.coverage_percent, 92.5, delta=1e-9)
+            self.assertEqual(report.exceeds_allowance, warns)
+        for zone, covered in ((None, 185), (200, None), (None, None)):
+            self.assertIsNone(summarize_adhesive_coverage(zone, covered, allowable_uncovered_area=15))
+        report = summarize_adhesive_coverage(200, 0, allowable_uncovered_area=15)
+        assert report is not None
+        self.assertEqual((report.uncovered_area, report.coverage_percent, report.exceeds_allowance), (200, 0, True))
+
+    def test_adhesive_coverage_rejects_invalid_host_measurements(self):
+        for zone, covered, allowance, field in (
+            (0, 0, 0, "zone area"), (math.inf, 0, 0, "zone area"), (10, -1, 0, "Covered"),
+            (10, 11, 0, "exceed"), (10, 0, -1, "Allowable"), (10, 0, math.nan, "Allowable"),
+        ):
+            with self.subTest(zone=zone, covered=covered, allowance=allowance):
+                with self.assertRaisesRegex(ValueError, field):
+                    summarize_adhesive_coverage(zone, covered, allowable_uncovered_area=allowance)
 
 
 class SeamReferenceTests(unittest.TestCase):

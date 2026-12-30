@@ -181,6 +181,12 @@ These are **Local** file-publication checks, not PDF validation. Begin with `pat
 
 These are **Local** identity checks. Source `shell` has a flesh-side zone `adhesive`; target `lining` has a grain-side zone `patch`. Neither piece has stitch rows. A whole-grain-face joint resolves the named source zone and no target zone even when `patch` exists. A separately authored joint naming `patch` resolves that zone; after deleting it, the error names the joint and `patch` instead of falling back to the whole face. A zone present on the wrong face must also be rejected. Surface overlap is not evaluated here.
 
+### L31 test oracle: adhesive coverage from measurements
+
+**Status: complete locally.** [The coverage and invalid-area checks](../tests/test_patterns.py) passed in the 93-test local suite. H8 remains open.
+
+These are **Local** checks on supplied areas in mm². For zone area 200 and covered area 185, expect uncovered area 15 mm² and coverage 92.5% within `1e-9`; an allowance of 15 passes and 14 warns. If either measurement is missing, return not evaluated. Zero covered area on a positive zone means 0% coverage, not missing. Reject a nonpositive zone area, negative/excess covered area or invalid allowance instead of inventing an overlap. H8 must measure real geometry.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

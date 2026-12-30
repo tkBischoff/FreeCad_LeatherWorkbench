@@ -1,6 +1,7 @@
 """Resolve glue joint references without measuring or simulating adhesion."""
 
 from dataclasses import dataclass
+import math
 
 from .patterns import Face, GlueZone, PatternPiece, _require_text, _validate_face
 
@@ -45,3 +46,28 @@ def resolve_glue_joint(joint: GlueJoint, source: PatternPiece, target: PatternPi
     if joint.target_zone_id is not None:
         target_zone = zone_on(target, joint.target_zone_id, joint.target_face)
     return ResolvedGlueJoint(joint, source_zone, target_zone)
+
+
+@dataclass(frozen=True)
+class AdhesiveCoverage:
+    uncovered_area: float
+    coverage_percent: float
+    exceeds_allowance: bool
+
+
+def summarize_adhesive_coverage(
+    zone_area: float | None, covered_area: float | None, *, allowable_uncovered_area: float,
+) -> AdhesiveCoverage | None:
+    """Assess areas in mm² supplied by the host; missing measurements are not evaluated."""
+    if not math.isfinite(allowable_uncovered_area) or allowable_uncovered_area < 0:
+        raise ValueError("Allowable uncovered area must be finite and nonnegative")
+    if zone_area is not None and (not math.isfinite(zone_area) or zone_area <= 0):
+        raise ValueError("Adhesive zone area must be finite and positive")
+    if covered_area is not None and (not math.isfinite(covered_area) or covered_area < 0):
+        raise ValueError("Covered adhesive area must be finite and nonnegative")
+    if zone_area is None or covered_area is None:
+        return None
+    if covered_area > zone_area:
+        raise ValueError("Covered adhesive area cannot exceed the zone area")
+    uncovered = zone_area - covered_area
+    return AdhesiveCoverage(uncovered, covered_area / zone_area * 100, uncovered > allowable_uncovered_area)
