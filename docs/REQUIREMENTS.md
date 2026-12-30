@@ -26,6 +26,8 @@ These are proposed product requirements, not descriptions of features that alrea
 
 ### Deliberately out of scope initially
 
+The [post-MVP flexible assembly plan](./FLEXIBLE-ASSEMBLY.md) describes a separate proposed preview in which every stitched or bonded panel can bend. It does not change the initial rigid-preview acceptance criteria.
+
 - Cloth-style drape, contact/collision solving, detailed leather stretch or stiffness modeling, curved gusset fitting, inverse pattern flattening, and production bend allowance.
 - Curved glue joints and simulation of bond strength, adhesive squeeze-out, or how the leather conforms under pressure.
 - Automatic nesting on irregular hides, defect maps, BOM/costing, and cutter/CAM integration. SVG/DXF, large-format PDF, skiving zones and hardware libraries are good follow-ups, not prerequisites unless physical prototype feedback changes the scope.
