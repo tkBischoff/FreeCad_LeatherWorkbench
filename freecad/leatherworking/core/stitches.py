@@ -163,6 +163,26 @@ def pair_seam_stitches(
     kept only if the count, endpoints, and paired travel from each selected
     start agree within the absolute tolerance in mm (count must match exactly).
     """
+    return tuple(
+        (first.path.point_at_distance(a), second.path.point_at_distance(b))
+        for a, b in pair_seam_positions(
+            first, second, stitch_count=stitch_count, reverse_second=reverse_second, tolerance=tolerance,
+            first_manual=first_manual, second_manual=second_manual,
+        )
+    )
+
+
+def pair_seam_positions(
+    first: SeamSpan,
+    second: SeamSpan,
+    *,
+    stitch_count: int,
+    reverse_second: bool,
+    tolerance: float,
+    first_manual: Sequence[float] | None = None,
+    second_manual: Sequence[float] | None = None,
+) -> tuple[tuple[float, float], ...]:
+    """Return paired absolute path distances using the shared-count stitch rules."""
     if type(stitch_count) is not int or stitch_count < 2:
         raise ValueError("Seam stitch count must be an integer of at least two")
     validate_seam_lengths(first.name, first.length, second.name, second.length, tolerance)
@@ -180,10 +200,7 @@ def pair_seam_stitches(
             second.name, tuple(abs(b - second_start) for b in second_positions), tolerance,
         )
 
-    return tuple(
-        (first.path.point_at_distance(a), second.path.point_at_distance(b))
-        for a, b in zip(first_positions, second_positions)
-    )
+    return tuple(zip(first_positions, second_positions, strict=True))
 
 
 def _seam_positions(

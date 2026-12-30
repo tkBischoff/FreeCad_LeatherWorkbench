@@ -5,13 +5,14 @@ import unittest
 from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_joint, summarize_adhesive_coverage
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
-    FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow,
+    FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, SeamPath, StitchRow,
     pair_stitch_rows, select_loop_punches, select_row_punches,
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.seam_references import (
-    SavedSeamSpan, SeamReferenceError, SeamRowReference, pair_saved_row_punches, pair_saved_seam, resolve_seam_rows,
+    SavedPathSpan, SavedSeamSpan, SeamPathReference, SeamReferenceError, SeamRowReference,
+    pair_saved_path_spans, pair_saved_row_punches, pair_saved_seam, resolve_seam_rows,
 )
 from freecad.leatherworking.core.tile_layout import PaperSize
 
@@ -374,3 +375,33 @@ class SeamReferenceTests(unittest.TestCase):
             pair(negative)
         with self.assertRaisesRegex(SeamReferenceError, "loop-seam.*35 mm is not an existing punch"):
             pair(source=replace(pocket, stitch_rows=(replace(loop, pitch=4),)))
+
+    def test_explicit_path_pairs_are_preview_only_and_never_resolve_to_cut_edge(self):
+        pieces = []
+        for piece, y in ((self.pocket, 0), (self.back, 2)):
+            outline = rectangle(0, y, 12, 6)
+            path = SeamPath("guide", Path((Line((0, y), (12, y)),)))
+            pieces.append(replace(piece, outline=outline, stitch_rows=(), seam_paths=(path,)))
+        first = SavedPathSpan(SeamPathReference("front", "pocket", "guide"), 0, 12)
+        second = SavedPathSpan(SeamPathReference("rear", "back", "guide"), 0, 12)
+
+        def pair(current):
+            return pair_saved_path_spans(
+                "guide-seam", first, second, (self.front, self.rear), current,
+                stitch_count=4, reverse_second=True, tolerance=1e-9,
+            )
+
+        result = pair(pieces)
+        self.assertAlmostEqual(result.first_length, 12, delta=1e-9)
+        self.assertAlmostEqual(result.second_length, 12, delta=1e-9)
+        for (a, b), x in zip(result.pairs, (0, 4, 8, 12), strict=True):
+            self.assertAlmostEqual(a.distance, x, delta=1e-9)
+            self.assertAlmostEqual(b.distance, 12 - x, delta=1e-9)
+            self.assertAlmostEqual(math.dist(a.point, (x, 0)), 0, delta=1e-9)
+            self.assertAlmostEqual(math.dist(b.point, (12 - x, 2)), 0, delta=1e-9)
+        plan = build_print_plan(tuple(PrintPiece.from_pattern(piece) for piece in pieces), PaperSize.A4)
+        for piece, page in zip(pieces, plan.tiles, strict=True):
+            self.assertEqual(piece.stitch_rows, ())
+            self.assertEqual(map_tile_geometry(piece, page.tile).stitch_rows, ())
+        with self.assertRaisesRegex(SeamReferenceError, "guide-seam.*back.*missing seam path 'guide'"):
+            pair((pieces[0], replace(pieces[1], seam_paths=())))

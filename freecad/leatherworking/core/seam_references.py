@@ -1,4 +1,4 @@
-"""Resolve saved seam row identities against the current flat definitions."""
+"""Resolve saved seam identities against the current flat definitions."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -6,10 +6,10 @@ from typing import Literal
 
 from .paths import Point
 from .patterns import (
-    PatternInstance, PatternPiece, RowPunch, StitchRow, loop_travel_distance,
+    PatternInstance, PatternPiece, RowPunch, StitchRow, loop_travel_distance, resolve_instance_piece,
     select_loop_punches, select_row_punches,
 )
-from .stitches import validate_paired_travel, validate_seam_lengths
+from .stitches import SeamSpan, pair_seam_positions, validate_paired_travel, validate_seam_lengths
 
 
 class SeamReferenceError(ValueError):
@@ -38,26 +38,30 @@ def resolve_seam_rows(
     if not seam_id.strip():
         raise ValueError("Seam ID must not be blank")
 
-    def resolve(reference: SeamRowReference) -> StitchRow:
-        instance = _unique(
-            [item for item in instances if item.instance_id == reference.instance_id],
-            seam_id, f"instance {reference.instance_id!r}",
-        )
-        if instance.piece_id != reference.piece_id:
-            raise SeamReferenceError(
-                f"{seam_id}: instance {reference.instance_id!r} no longer points to "
-                f"piece {reference.piece_id!r}; now points to {instance.piece_id!r}"
-            )
-        piece = _unique(
-            [item for item in pieces if item.metadata.piece_id == reference.piece_id],
-            seam_id, f"piece {reference.piece_id!r}",
-        )
-        return _unique(
-            [row for row in piece.stitch_rows if row.mark_id == reference.row_id],
-            f"{seam_id}: piece {reference.piece_id!r}", f"row {reference.row_id!r}",
-        )
+    return (
+        _resolve_row(seam_id, first, instances, pieces),
+        _resolve_row(seam_id, second, instances, pieces),
+    )
 
-    return resolve(first), resolve(second)
+
+def _resolve_piece(
+    context: str, instance_id: str, piece_id: str,
+    instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+) -> PatternPiece:
+    try:
+        return resolve_instance_piece(instance_id, piece_id, instances, pieces)[1]
+    except ValueError as error:
+        raise SeamReferenceError(f"{context}: {error}") from error
+
+
+def _resolve_row(
+    context: str, reference: SeamRowReference, instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+) -> StitchRow:
+    piece = _resolve_piece(context, reference.instance_id, reference.piece_id, instances, pieces)
+    return _unique(
+        [row for row in piece.stitch_rows if row.mark_id == reference.row_id],
+        f"{context}: piece {reference.piece_id!r}", f"row {reference.row_id!r}",
+    )
 
 
 @dataclass(frozen=True)
@@ -161,6 +165,82 @@ def pair_saved_seam(
         seam_id, first, second, instances, pieces, reverse_second=reverse_second, tolerance=tolerance,
     )
     return tuple((a.point, b.point) for a, b in pairing.pairs)
+
+
+@dataclass(frozen=True)
+class SeamPathReference:
+    instance_id: str
+    piece_id: str
+    path_id: str
+
+    def __post_init__(self) -> None:
+        if not all(value.strip() for value in (self.instance_id, self.piece_id, self.path_id)):
+            raise ValueError("Seam references require nonblank instance, piece and path IDs")
+
+
+@dataclass(frozen=True)
+class SavedPathSpan:
+    path: SeamPathReference
+    start: float
+    end: float
+
+
+@dataclass(frozen=True)
+class PathPosition:
+    distance: float
+    point: Point
+
+
+@dataclass(frozen=True)
+class SavedPathPairing:
+    first_length: float
+    second_length: float
+    pairs: tuple[tuple[PathPosition, PathPosition], ...]
+
+
+def _resolve_path_span(
+    context: str, saved: SavedPathSpan, instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+) -> SeamSpan:
+    ref = saved.path
+    piece = _resolve_piece(context, ref.instance_id, ref.piece_id, instances, pieces)
+    name = f"piece {ref.piece_id!r}, path {ref.path_id!r}"
+    named = _unique(
+        [item for item in piece.seam_paths if item.path_id == ref.path_id],
+        f"{context}: piece {ref.piece_id!r}", f"seam path {ref.path_id!r}",
+    )
+    try:
+        return SeamSpan(name, named.path, saved.start, saved.end)
+    except ValueError as error:
+        raise SeamReferenceError(f"{context}: {error}") from error
+
+
+def _pair_path_spans(
+    first: SeamSpan, second: SeamSpan, *, stitch_count: int, reverse_second: bool, tolerance: float,
+) -> SavedPathPairing:
+    distances = pair_seam_positions(
+        first, second, stitch_count=stitch_count, reverse_second=reverse_second, tolerance=tolerance,
+    )
+    return SavedPathPairing(
+        first.length, second.length,
+        tuple((PathPosition(a, first.path.point_at_distance(a)), PathPosition(b, second.path.point_at_distance(b)))
+              for a, b in distances),
+    )
+
+
+def pair_saved_path_spans(
+    seam_id: str, first: SavedPathSpan, second: SavedPathSpan,
+    instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+    *, stitch_count: int, reverse_second: bool, tolerance: float,
+) -> SavedPathPairing:
+    """Revalidate named path intervals and sample preview correspondences only."""
+    if not seam_id.strip():
+        raise ValueError("Seam ID must not be blank")
+    a = _resolve_path_span(seam_id, first, instances, pieces)
+    b = _resolve_path_span(seam_id, second, instances, pieces)
+    try:
+        return _pair_path_spans(a, b, stitch_count=stitch_count, reverse_second=reverse_second, tolerance=tolerance)
+    except ValueError as error:
+        raise SeamReferenceError(f"{seam_id}: {error}") from error
 
 
 def _unique[T](matches: Sequence[T], context: str, description: str) -> T:

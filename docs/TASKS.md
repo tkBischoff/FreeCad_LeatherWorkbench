@@ -507,6 +507,14 @@ These are the decisions behind the [planned commands and panels](./INTERFACE-PLA
 
 **U1 implemented locally:** `pair_saved_row_punches` returns both span lengths and ordered original punch identities; `pair_saved_seam` still returns the local XY pairs. `test_saved_loop_direction_keeps_ordered_punches_and_revalidates` passed in the 110-test local suite.
 
+### U2 test oracle
+
+- **Local:** Take matching named 12 mm horizontal paths with different Y origins, each lying on an existing cut edge. For four samples with both endpoints included, verify 4 mm increments and B ordered from 12 to 0 mm when reversed; verify local coordinates and both lengths within `1e-9` mm. Neither definition nor mapped print geometry gains punches.
+- **Local:** Delete B's named path but leave its cut outline intact. The saved seam must identify the missing path and its definition rather than use the cut edge.
+- **FreeCAD, open:** H3 must persist and revalidate the named path independently of generated cut-edge indices.
+
+**U2 implemented locally:** Populate `PatternPiece.seam_paths` and call `pair_saved_path_spans` for paired local positions and both lengths. `test_explicit_path_pairs_are_preview_only_and_never_resolve_to_cut_edge` passed in the 111-test local suite.
+
 ### What the FreeCAD implementer should plug in
 
 **All rows below: implement on the FreeCAD machine (No for offline implementation in this split).** Each H ID remains a separate task with its original acceptance checks below. The U IDs in this table are additional prerequisites for the corresponding host action; the L IDs are reusable logic, not new work.

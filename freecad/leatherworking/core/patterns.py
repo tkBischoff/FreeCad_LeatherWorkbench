@@ -1,6 +1,6 @@
 """Flat pattern data in piece-local XY, independent of host documents."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 import math
 from typing import Literal
@@ -249,6 +249,17 @@ class AlignmentMark:
 
 
 @dataclass(frozen=True)
+class SeamPath:
+    """Named piece-local geometry for correspondence only, not a cut or punch row."""
+
+    path_id: str
+    path: Path
+
+    def __post_init__(self) -> None:
+        _require_text(self.path_id, "path_id")
+
+
+@dataclass(frozen=True)
 class PatternPiece:
     """One cut definition; the host checks outline and region topology."""
 
@@ -259,6 +270,7 @@ class PatternPiece:
     folds: tuple[FoldLine, ...] = ()
     glue_zones: tuple[GlueZone, ...] = ()
     alignment_marks: tuple[AlignmentMark, ...] = ()
+    seam_paths: tuple[SeamPath, ...] = ()
 
     def __post_init__(self) -> None:
         seen: set[str] = set()
@@ -266,6 +278,11 @@ class PatternPiece:
             if mark.mark_id in seen:
                 raise ValueError(f"{self.metadata.piece_id}: duplicate mark_id {mark.mark_id!r}")
             seen.add(mark.mark_id)
+        path_ids: set[str] = set()
+        for seam_path in self.seam_paths:
+            if seam_path.path_id in path_ids:
+                raise ValueError(f"{self.metadata.piece_id}: duplicate seam path ID {seam_path.path_id!r}")
+            path_ids.add(seam_path.path_id)
 
 
 @dataclass(frozen=True)
@@ -278,3 +295,23 @@ class PatternInstance:
     def __post_init__(self) -> None:
         _require_text(self.instance_id, "instance_id")
         _require_text(self.piece_id, "piece_id")
+
+
+def resolve_instance_piece(
+    instance_id: str, piece_id: str, instances: Sequence[PatternInstance], pieces: Sequence[PatternPiece],
+) -> tuple[PatternInstance, PatternPiece]:
+    """Resolve the picked instance and confirm that it still links the saved definition."""
+    matches = [item for item in instances if item.instance_id == instance_id]
+    if len(matches) != 1:
+        problem = "missing" if not matches else "ambiguous"
+        raise ValueError(f"{problem} instance {instance_id!r}")
+    instance = matches[0]
+    if instance.piece_id != piece_id:
+        raise ValueError(
+            f"instance {instance_id!r} no longer points to piece {piece_id!r}; now points to {instance.piece_id!r}"
+        )
+    definitions = [item for item in pieces if item.metadata.piece_id == piece_id]
+    if len(definitions) != 1:
+        problem = "missing" if not definitions else "ambiguous"
+        raise ValueError(f"{problem} piece {piece_id!r}")
+    return instance, definitions[0]
