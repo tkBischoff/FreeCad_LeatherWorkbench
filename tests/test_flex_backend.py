@@ -54,3 +54,7 @@ class IPCContactFeasibilityTests(unittest.TestCase):
             self.assertTrue(ipctk.is_step_collision_free(mesh, endpoint, endpoint, 1.5))
         self.assertFalse(ipctk.is_step_collision_free(mesh, start, crossed, 1.5))
         self.assertTrue(ipctk.is_step_collision_free(mesh, start, separated, 1.5))
+        approached = start.copy()
+        approached[3:, 2] = 1
+        self.assertTrue(ipctk.is_step_collision_free(mesh, start, approached, 0.0))
+        self.assertFalse(ipctk.is_step_collision_free(mesh, start, approached, 1.5))

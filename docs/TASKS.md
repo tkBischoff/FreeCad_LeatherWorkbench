@@ -710,6 +710,15 @@ optional backend checks skipped.
 
 **FL4 candidate evidence (not selection):**
 
+**FL4-R1 oracle (local; partial FL4 contact check):** Move the upper triangle
+from `z=2` to `z=1` mm without crossing the lower triangle at `z=0`. Minimum
+separation over the step is 1 mm: IPC must accept the step at zero clearance
+and reject that same step when 1.5 mm clearance is required.
+
+**FL4-R1 result:** Passed with IPC Toolkit 1.6.2 on Windows CPython 3.14.
+The dependency-free baseline ran 132 tests with two optional skips. This
+checks uniform clearance only; the FL4 shell benchmark remains open.
+
 | Candidate | Verified locally | Remaining gap |
 |---|---|---|
 | [NGSolve 6.2.2608](https://pypi.org/project/ngsolve/) (LGPL-2.1-only wheel metadata) | Windows CPython 3.14 wheel imports; triangular finite-element affine checks match the strain/stretch oracle. Its [nonlinear shell example](https://docu.ngsolve.org/ngs24/SaS/nonlinear_Koiter_Naghdi_shell.html) documents a mixed formulation with assembled sparse systems and edge bending. | The affine check is kinematics only. A reproducible shell solve must implement the specified end-rotation and free-translation conditions, independent membrane/bending coefficients, and verify rotation and cylindrical energy under refinement. No verified coupling to contact. |
