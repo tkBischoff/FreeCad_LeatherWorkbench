@@ -935,6 +935,8 @@ gaps on the last iterates, in mm (`+`/`-` opening seeds), were:
 | 200/230 sleeve | 3.050 / 3.050 | 9.874 / 3.967 |
 | Three-piece lens-bottom bag | 30.213 / 37.023 | 22.742 / 22.118 |
 
+A repeat produced the same acceptance decisions but coarse bag gaps of
+27.533 and 29.842 mm. These last iterates are not stable shape measurements.
 The symmetric control and refined positive sleeve stalled in line search;
 the other sleeve and bag cases exhausted the 30-step Newton budget. The
 separate material-change control stalled with a 1.002 mm gap. No last
