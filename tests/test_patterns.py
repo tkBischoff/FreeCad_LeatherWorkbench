@@ -2,6 +2,7 @@ from dataclasses import asdict, replace
 import math
 import unittest
 
+from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_joint
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
     FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow,
@@ -177,6 +178,30 @@ class PatternTests(unittest.TestCase):
             select_row_punches(row, start=12, end=8)
         with self.assertRaisesRegex(ValueError, "edge.*distinct punches"):
             select_row_punches(row, start=9, end=9)
+
+
+class GlueJointTests(unittest.TestCase):
+    def test_glue_resolves_the_selected_face_or_zone_without_stitches(self):
+        source_zone = GlueZone("adhesive", rectangle(1, 1, 2, 2), "flesh")
+        target_zone = GlueZone("patch", rectangle(2, 1, 2, 2), "grain")
+        source = PatternPiece(
+            PatternMetadata("shell", "Shell", "grain", 2), rectangle(0, 0, 8, 6), glue_zones=(source_zone,)
+        )
+        target = PatternPiece(
+            PatternMetadata("lining", "Lining", "grain", 1), rectangle(0, 0, 8, 6), glue_zones=(target_zone,)
+        )
+        whole = GlueJoint("bond", "adhesive", "flesh", "grain")
+        resolved = resolve_glue_joint(whole, source, target)
+        self.assertIs(resolved.source_zone, source_zone)
+        self.assertIsNone(resolved.target_zone)
+        self.assertEqual(resolved.joint.target_face, "grain")
+
+        named = replace(whole, target_zone_id="patch")
+        self.assertIs(resolve_glue_joint(named, source, target).target_zone, target_zone)
+        with self.assertRaisesRegex(ValueError, "bond.*lining.*patch.*missing"):
+            resolve_glue_joint(named, source, replace(target, glue_zones=()))
+        with self.assertRaisesRegex(ValueError, "bond.*patch.*grain, not flesh"):
+            resolve_glue_joint(replace(named, target_face="flesh"), source, target)
 
 
 class SeamReferenceTests(unittest.TestCase):

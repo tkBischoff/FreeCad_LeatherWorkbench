@@ -175,6 +175,12 @@ These are **Local** checks, with `1e-9` mm pairing tolerance. Save `2→18` mm o
 
 These are **Local** file-publication checks, not PDF validation. Begin with `pattern.pdf` containing `old`. A writer that saves `partial` and raises `OSError` must propagate the error, leave `old` byte-for-byte, and remove temporary output. A writer that returns without producing a file must fail without replacing `old`. On success, a writer that produces `new` replaces `old` exactly, with no staging files left beside the destination.
 
+### L30 test oracle: resolve glue mates by face
+
+**Status: complete locally.** [The glue reference checks](../tests/test_patterns.py) passed in the 91-test local suite. H7 and H8 remain open.
+
+These are **Local** identity checks. Source `shell` has a flesh-side zone `adhesive`; target `lining` has a grain-side zone `patch`. Neither piece has stitch rows. A whole-grain-face joint resolves the named source zone and no target zone even when `patch` exists. A separately authored joint naming `patch` resolves that zone; after deleting it, the error names the joint and `patch` instead of falling back to the whole face. A zone present on the wrong face must also be rejected. Surface overlap is not evaluated here.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
