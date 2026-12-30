@@ -73,12 +73,18 @@ def _closed_wires(shape, source):
 def _make_valid_face(wires, source):
     context = _piece_context(source)
     try:
-        face = Part.Face(wires)
+        candidate = Part.makeFace(wires, "Part::FaceMakerBullseye")
     except Exception as exc:
         raise PatternGeometryError(
             f"{context}: contours must be coplanar, non-touching, and non-self-intersecting ({exc})"
         ) from exc
 
+    faces = [candidate] if candidate.ShapeType == "Face" else list(candidate.Faces)
+    if len(faces) != 1:
+        raise PatternGeometryError(
+            f"{context}: contours must contain one outer outline and zero or more cutouts"
+        )
+    face = faces[0]
     if face.isNull() or face.ShapeType != "Face" or not face.isValid():
         raise PatternGeometryError(
             f"{context}: contours do not form one valid planar outline with optional cutouts"
