@@ -4,7 +4,7 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 ## Open tasks: dependencies and execution order
 
-Offline, **FL9** is next once its fixture is specified. Independently,
+Offline, **FL9** has reproducible fixtures, but its solver acceptance is blocked. Independently,
 **H0** is ready on the target FreeCAD machine and **FV1** at the leather bench.
 L1-L39, U1-U6 and FL1-FL8 are
 already verified locally. None of the flexible work gates the rigid MVP.
@@ -16,15 +16,14 @@ one runnable order per track, not a requirement to finish unrelated branches:
 |---|---|
 | [MVP host and release](#freecad-integration-tasks) | Start H0, H1. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
 | [MVP samples and release](#end-to-end-verification-and-release-tasks) | H5 + H11 -> V1 (wallet); V1 + H6 + H8 + H10 -> V2 (pouch and lining). From V2, R1 (documentation/metadata) and V3 (physical printing) can proceed independently. Join both at R2 for the clean-install check, after H12-H14 have also passed. |
-| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL8 passed locally. Next is FL9 (sleeve and bag). |
+| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL8 passed locally. FL9 remains open pending contact-compatible seam closure and converged fixture runs. |
 | [Flexible host](#flexible-assembly-integration-freecad-required) | FH1 tests the selected backend in the host; FH2 needs H1/H4 and tested rest geometry, not a selected solver. FH2 + H3 + H8 + FL6 + FL7 -> FH3; FH1 + FH3 + FL9 -> FH4. FH4 + H11 -> FH5. |
 | [Physical validation](#flexible-assembly-physical-validation-bench-required) | FV1 can use measured coupons as soon as suitable samples and equipment are available. Join FV1 + FL9 at FV2. Neither FH5 nor the MVP printer check V3 substitutes for FV2 or blocks starting it. |
 
 **Clarify before running these gates:**
 
-- **FL9:** Fix the gusset geometry,
-  supports/load, mirror seeds, sections and mesh-comparison tolerance before
-  solving; the seam spacing and signed depths are *outputs*.
+- **FL9:** The fixture and comparison tolerances are specified in the
+  FL9 oracle below; the seam spacing and signed depths are *outputs*.
 - **H11 vs V1:** Check the export command on valid flat definitions with an
   unresolved assembly reference in a host fixture. V1 repeats this through
   the real seam-authoring and inspection UI. Neither H9 nor H11 should
@@ -665,7 +664,8 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For t
 
 ## Flexible assembly logic (no FreeCAD)
 
-**Status:** FL1-FL8 are complete locally. FL9 is the next offline task.
+**Status:** FL1-FL8 are complete locally. FL9 fixtures are implemented,
+but FL9 acceptance is blocked by nonconvergence.
 These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known mesh domains; identify them as such.
 
 **Handoff:** the host supplies validated flat domains, registered bond patches, persistent instance/mark IDs, material choices and user supports. The logic consumes material-space coordinates in mm and returns per-instance deformed positions and named diagnostics. Neither a document object nor a viewport selection belongs in a solver input. Deformed coordinates never become inputs to flat printing.
@@ -886,6 +886,77 @@ All 21 targeted checks passed with the real backends; the ordinary Python
 suite ran 137 tests with eight optional skips. The sleeve, bag, FreeCAD,
 and physical acceptance gates remain open.
 
+**FL9 oracle (local):** Use 200 x 100 and 230 x 100 mm sleeve panels,
+with 25 mm punch pitch on each 100 mm side. Add a flat four-edged lens
+for the bag. Its tips are 180 mm apart and each half-outline is two
+straight edges, of length 100 mm on the back side and 115 mm on the
+front. Place its apexes at `x=90 mm`, at perpendicular distances
+`sqrt(100²-90²)` and `sqrt(115²-90²)` on opposite sides. The bottom
+joins have punches at their endpoints and arclength midpoints. The
+180 mm dimension is the **flat bottom pattern** chord, not a prescribed
+assembly spacing. Use homogeneous synthetic `E=100 N/mm²`, `nu=0.25`,
+`t=1 mm`, zero gravity, no physical supports, and one solver gauge.
+Start the two walls at offsets `z=±4 mm` with additional local-Z
+parabolic bows of `±20 mm` at midwidth, zero at the sides. Reflect
+both poses and bows for the second seed; start the bottom horizontally
+10 mm below the walls. Compare two grids with 4 and 8 uniform width
+divisions plus 1.5 mm edge strips, and 25 and 12.5 mm height steps
+plus a 1.5 mm bottom strip. Refine the bottom fan by splitting its
+triangles at edge midpoints on the second grid.
+
+At rest heights 25, 50 and 75 mm, register by the left-to-right
+deformed seam chord and the direction from the lower to the upper
+seam midpoint. Measure nine equally spaced material points across
+each wall, report chord length and signed depth extrema in mm and turn
+per length in `1/mm` for both walls. The radius-50 mm, chord-60 mm
+measurement check must give sagitta `+10/-10 mm` under reflection
+within `1e-9 mm`; for a flat line the turns are zero. Runs with missing
+or nonconverged equilibrium, seam gaps over `0.1 mm`, or sampled
+penetration over `1e-6 mm` are unaccepted, not depth predictions. On an
+otherwise identical 200/200 mm control compare opposite seeds with
+the solver input order reversed: registered chords and reflected depths
+must agree within `0.5 mm` and reflected curvatures within `0.01/mm`.
+For sleeve and bag treat mesh or branch differences beyond those same
+tolerances as sensitivity to report, not a unique depth. Check exact
+equality of the original piece-local outlines, punches and mapped tile
+geometry before and after the solves and a material change. No FreeCAD
+or printer check is part of FL9.
+
+**FL9 result (acceptance open):** Run `python -B -m tests.fl9_acceptance`
+with NGSolve 6.2.2608, SciPy 1.18.1 and IPC Toolkit 1.6.2. The
+[fixture runner](../tests/fl9_acceptance.py) exits nonzero if any case
+is unaccepted; it reports section measurements only for accepted solves.
+On Windows CPython 3.14.10 all 13 solves were unaccepted. Maximum seam
+gaps on the last iterates, in mm (`+`/`-` opening seeds), were:
+
+| Fixture | Coarse `+` / `-` | Refined `+` / `-` |
+|---|---:|---:|
+| 200/200 control (reverse solver order on `-`) | 1.009 / 1.009 | 1.001 / 1.001 |
+| 200/230 sleeve | 3.050 / 3.050 | 9.874 / 3.967 |
+| Three-piece lens-bottom bag | 30.213 / 37.023 | 22.742 / 22.118 |
+
+The symmetric control and refined positive sleeve stalled in line search;
+the other sleeve and bag cases exhausted the 30-step Newton budget. The
+separate material-change control stalled with a 1.002 mm gap. No last
+iterate had sampled penetration, but none qualified for depth, curvature,
+or reflected-equilibrium comparisons. Outlines, punches and mapped tile
+geometry were unchanged for every run. The ordinary Python suite ran
+139 tests with eight optional skips, including successful independent
+FL9 ruler and fixture geometry checks among the tests that ran.
+
+The coarse control stalled at `1.43e-7 mm` positive inter-panel
+clearance. CCD rejected 208 of 236 trial steps. As a minimal seam
+diagnostic, use two 1 mm skins joined along `x=0` at `y=0,25,50 mm`.
+On the first skin use triangle `((0,0),(1,25),(0,25))`; on the second
+use `((0,25),(1,25),(0,50))`, posed at a right angle about the seam.
+The coincident `y=25 mm` punch was classified as `1 mm` penetration:
+the whole triangles lie in different consecutive seam collars. This
+shows a contact-policy limitation at shared punches, not proof that
+correcting it alone will converge the bag. A diagnostic run without
+contact still exhausted the Newton budget on the coarse fixtures.
+Resolve compatible local seam closure without masking remote collisions,
+then rerun FL9. FH4 and FV2 still depend on passing FL9.
+
 **FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
 keeps the validated U3 order, binds on each rest mesh, and samples the actual
 finite-element surface. Overlap uses the selected face and half-thickness
@@ -1031,4 +1102,4 @@ meshes and chart changes for directors near `-Z` have not been verified.
 No optional package is imported on normal workbench startup. Check the
 target host ABI and packaging separately in FH1.
 
-**Next by machine:** Offline, specify and run FL9 with the selected backends. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
+**Next by machine:** Offline, resolve the FL9 solver blocker and rerun its acceptance fixtures. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
