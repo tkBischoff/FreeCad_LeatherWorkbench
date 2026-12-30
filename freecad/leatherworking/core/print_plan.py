@@ -133,6 +133,13 @@ class PrintPlan:
     calibration: CalibrationPage
     tiles: tuple[TilePage, ...]
 
+    def replacement_tile(self, tile_id: str) -> TilePage:
+        """Return the original page instructions without rebuilding or renumbering."""
+        for page in self.tiles:
+            if page.tile_id == tile_id:
+                return page
+        raise ValueError(f"Unknown print tile ID: {tile_id!r}")
+
 
 def build_print_plan(
     pieces: Sequence[PrintPiece],

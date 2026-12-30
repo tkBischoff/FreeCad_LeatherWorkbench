@@ -12,6 +12,21 @@ def example_pieces():
 
 
 class PrintPlanTests(unittest.TestCase):
+    def test_replacement_retains_original_tile_clip_and_join_guides(self):
+        plan = build_print_plan((PrintPiece("Body", Rect(0, 0, 300, 400)),), PaperSize.A4)
+        page = plan.replacement_tile("P1-R2-C2")
+        self.assertIs(page, plan.tiles[-1])
+        self.assertEqual(page.label, "P1-R2-C2 | Page 5 | Body | Cut 1")
+        self.assertEqual(page.tile.source_clip, Rect(168, 0, 300, 153))
+        self.assertEqual(page.tile.translation, (-152, 120))
+        top, left = page.joins
+        self.assertEqual(top.neighbor_id, "P1-R1-C2")
+        self.assertEqual(tuple(mark.center for mark in top.registration), ((13, 268), (197, 268)))
+        self.assertEqual(left.neighbor_id, "P1-R2-C1")
+        self.assertEqual(tuple(mark.center for mark in left.registration), ((21, 13), (21, 276)))
+        with self.assertRaisesRegex(ValueError, "Unknown print tile ID: 'P1-R3-C1'"):
+            plan.replacement_tile("P1-R3-C1")
+
     def assertRect(self, rect, expected):
         for value, reference in zip((rect.x_min, rect.y_min, rect.x_max, rect.y_max), expected):
             self.assertAlmostEqual(value, reference, delta=1e-9)

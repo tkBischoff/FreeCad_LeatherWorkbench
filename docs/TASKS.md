@@ -217,6 +217,12 @@ These are **Local**. Two 24 mm spans allow gaps of `24/6`, `24/7`, `24/8` mm in 
 
 These are **Local**. An 11-hole, 4 mm pitch row on a 40 mm straight line and a four-tooth, 4 mm iron give full placements `1–4`, `4–7`, `7–10`, with hole 11 left for a separate punch. Verify that punch centres are unchanged and counts/indices are exact. A three-hole row cannot take a full four-tooth placement; all three holes are left. Reject 3 mm iron pitch, uneven spacing, a bent/curved path, and invalid tooth counts. Compare dimensions within `1e-9` mm.
 
+### L37 test oracle: reprint an existing tile
+
+**Status: complete locally.** [The replacement selection check](../tests/test_print_plan.py) passed in the 100-test local suite. H9 remains open.
+
+This is **Local**. Plan a `300×400` mm A4 Body under default margins and overlap, then select `P1-R2-C2`. Its source clip is `(168,0)` to `(300,153)` and translation is `(-152,120)` mm, within `1e-9`. It retains page 5 and its neighbors `P1-R1-C2` and `P1-R2-C1`, with registration crosses on page `y=268` and `x=21` respectively. The selected tile equals the original full-plan tile, including label and trim marks. An unknown ID raises an error and does not select or regenerate any tile.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
