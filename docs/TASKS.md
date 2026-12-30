@@ -59,6 +59,20 @@ All checks are **Local**. Span endpoints are absolute millimetre distances along
 | Wrong manual count, duplicate or out-of-direction marks, nonfinite or out-of-span positions, or an endpoint farther from the requested end than the tolerance | Reject with an error identifying the affected span. |
 | Missing span name, identical span endpoints, nonfinite or out-of-path span endpoints, invalid tolerance, or a stitch count below two or not an integer | Reject with `ValueError`. A valid count of two gives exactly the chosen first and last positions on each span. |
 
+### L4 test oracle
+
+**Status: complete.** The five L4 cases in [test_tile_layout.py](../tests/test_tile_layout.py) passed locally on Python 3.14 and 3.15. This verifies the tile geometry, not PDF rendering or physical print scale.
+
+All checks are **Local**, in millimetres. Compare calculated coordinates to within 0.000000001 mm and check tile counts and ordering exactly. Source and page coordinates both increase upwards in Y. Tile numbering goes left to right, then top to bottom, starting at 1.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| A4 with 10 mm on each edge; piece bounds `(0,0)–(190,277)`. Letter with the same margins; piece bounds `(0,0)–(195.9,259.4)`. No guides. | Paper measures `210×297` and `215.9×279.4` mm respectively. Subtracting both margins gives exactly the piece dimensions in each case: one full tile, translated by `(10,10)`. |
+| A4 with 10 mm margins, 5 mm of guides on each edge, and 10 mm overlap; source bounds `(-20,-30)–(310,420)` | Usable page is `(15,15)–(195,282)`, or `180×267` mm. Steps are `170` horizontally and `257` downwards. Column clips are `[-20,160]` and `[150,310]`; row clips are `[153,420]` and `[-30,163]`. Number the four Cartesian combinations in row-major order. The last clip maps to `(15,89)–(175,282)`, leaving the unused area blank. |
+| In the same four-tile example, take source point `(155,158)` inside both overlaps | It maps to page points `(190,20)`, `(20,20)`, `(190,277)`, and `(20,277)` respectively. The two pairs of shared strips are each 10 mm wide; translations keep the same pattern dimensions on every page. |
+| A4 without margins, guides or overlap; source bounds `(0,0)–(420,100)` | Exactly two tiles. The first ends and the second begins at source `x=210`; do not add an empty page at `x=420`. |
+| Nonfinite, inverted or zero-area bounds; negative or nonfinite margins, guide space or overlap; margins plus guides consume an axis; overlap equals or exceeds either usable dimension | Reject with `ValueError` rather than returning an invalid or empty layout. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
