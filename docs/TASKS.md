@@ -4,9 +4,9 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 ## Open tasks: dependencies and execution order
 
-Offline, **FL8** is ready. Independently,
+Offline, **FL9** is next once its fixture is specified. Independently,
 **H0** is ready on the target FreeCAD machine and **FV1** at the leather bench.
-L1-L39, U1-U6 and FL1-FL7 are
+L1-L39, U1-U6 and FL1-FL8 are
 already verified locally. None of the flexible work gates the rigid MVP.
 
 The **Depends on** cells below are acceptance prerequisites. The following is
@@ -16,14 +16,13 @@ one runnable order per track, not a requirement to finish unrelated branches:
 |---|---|
 | [MVP host and release](#freecad-integration-tasks) | Start H0, H1. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
 | [MVP samples and release](#end-to-end-verification-and-release-tasks) | H5 + H11 -> V1 (wallet); V1 + H6 + H8 + H10 -> V2 (pouch and lining). From V2, R1 (documentation/metadata) and V3 (physical printing) can proceed independently. Join both at R2 for the clean-install check, after H12-H14 have also passed. |
-| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL7 passed locally. Start FL8 (contact), then FL9 (sleeve and bag). |
+| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL8 passed locally. Next is FL9 (sleeve and bag). |
 | [Flexible host](#flexible-assembly-integration-freecad-required) | FH1 tests the selected backend in the host; FH2 needs H1/H4 and tested rest geometry, not a selected solver. FH2 + H3 + H8 + FL6 + FL7 -> FH3; FH1 + FH3 + FL9 -> FH4. FH4 + H11 -> FH5. |
 | [Physical validation](#flexible-assembly-physical-validation-bench-required) | FV1 can use measured coupons as soon as suitable samples and equipment are available. Join FV1 + FL9 at FV2. Neither FH5 nor the MVP printer check V3 substitutes for FV2 or blocks starting it. |
 
 **Clarify before running these gates:**
 
-- **FL8-FL9:** Define the local stitch/bond contact exclusions and penetration
-  limit before FL8. For FL9 fix the gusset geometry,
+- **FL9:** Fix the gusset geometry,
   supports/load, mirror seeds, sections and mesh-comparison tolerance before
   solving; the seam spacing and signed depths are *outputs*.
 - **H11 vs V1:** Check the export command on valid flat definitions with an
@@ -666,7 +665,7 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For t
 
 ## Flexible assembly logic (no FreeCAD)
 
-**Status:** FL1-FL7 are complete locally. FL8 is the next offline task.
+**Status:** FL1-FL8 are complete locally. FL9 is the next offline task.
 These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known mesh domains; identify them as such.
 
 **Handoff:** the host supplies validated flat domains, registered bond patches, persistent instance/mark IDs, material choices and user supports. The logic consumes material-space coordinates in mm and returns per-instance deformed positions and named diagnostics. Neither a document object nor a viewport selection belongs in a solver input. Deformed coordinates never become inputs to flat printing.
@@ -826,6 +825,67 @@ All 17 targeted real-backend checks passed; the dependency-free suite ran
 136 tests with six optional skips. The long FL4 coupon, coupled contact,
 and host integration were not run for FL7.
 
+**FL8 oracle (local; real IPC Toolkit):** Place parallel 1 and 2 mm
+triangulated patches at neutral-surface spacings 1, 1.5 and 1.55 mm.
+Their signed clearances must be `-0.5`, `0` and `+0.05 mm` within `1e-8 mm`
+when inside the search band; penetration is `max(0,-clearance)`. A step
+from `z=2` to `z=-2 mm` must be rejected even though both endpoints
+are clear. A 1 mm-thick returning strip with arms 0.75 mm apart must
+report self-contact penetration of at least 0.25 mm less `1e-8 mm`.
+Exclude local rest neighborhoods on the same panel, not distant arms.
+
+**FL8 supported approach (local; real NGSolve/SciPy/IPC):** Use two
+10 x 10 mm plates with a free center and fixed corners. Start at spacing
+1.55 mm. Use gravity as a load, a stiffer bottom panel than top panel,
+and an IPC activation distance of `0.02 mm`. The unsupported-by-contact
+control must approach or penetrate the 1.5 mm thickness limit; the
+contact solve must converge with an active barrier, stay within
+`1e-6 mm` penetration tolerance on the collision skin, and show a
+positive upward contact force on the upper panel. A start at 1 mm must
+instead name the penetrating pair and fail before stepping. Inside the
+activation band the barrier approximates hard contact with a repulsive
+force; outside the band there must be no contact force.
+
+**FL8 exclusion and approximation policy (local):** Use triangle skins
+sampled from the finite-element surface. On one panel suppress shared
+corners/edges and rest triangles within one thickness of each other.
+On different panels suppress only matched local neighborhoods of a named
+join: for an edge seam a collar of twice the required pair separation
+around corresponding seam segments, for overlap stitches the same collar
+around corresponding punches, and for glue triangles wholly in registered
+cells and near one another in the same registered rest coordinates. Do
+not suppress a partially covered triangle or exclude an entire joined
+panel pair. A seam/bond fixture with a remote closing/crossing triangle
+must still report the collision. If a collar or patch cannot be resolved
+by the skin, refine it or report an infeasible start; do not broaden the
+mask. Contact acts on the piecewise-linear skin, not on unsampled
+cubic interpolation between skin vertices. Begin with frictionless
+contact, fixed thickness, and a strictly feasible start for barrier
+solves (reject clearance at or below `1e-8 mm` as a numerical guard).
+Touching can be diagnosed but not used to initialize the barrier.
+
+**FL8 result:** Opt in via `solve_shell_equilibrium(..., contact=ContactSettings())`.
+The [contact solver](../freecad/leatherworking/core/flex_contact.py) samples
+the corners and edge midpoints of each shell triangle, subdividing it into
+four linear skin faces. IPC Toolkit 1.6.2 supplies the barrier and additive
+continuous collision checks before trial states are accepted. Each pair
+reports clearance in mm (or `None` outside the diagnostic band), penetration,
+barrier activity, and net force on the first panel in N. Without settings
+the solver does not load IPC or apply contact.
+
+The [FL8 tests](../tests/test_flex_contact.py) verified the parallel
+clearances, a swept crossing, returning-strip self-contact, and remote
+collisions outside the seam and glue masks. The 10 x 10 mm supported fixture
+uses `E=10000/100 N/mm²`, `nu=0`, and areal mass `1e-6/0.01 kg/mm²`
+for the bottom/top panels, respectively, with gravity `9.81 m/s²`.
+Without contact the center spacing reached `1.121934 mm`. With contact
+the minimum sampled clearance was `+0.007594 mm`, penetration was zero
+and the upward force on the upper panel was `7.376 N`. The 1 mm start
+was rejected before loading, naming both panels and a `-0.5 mm` clearance.
+All 21 targeted checks passed with the real backends; the ordinary Python
+suite ran 137 tests with eight optional skips. The sleeve, bag, FreeCAD,
+and physical acceptance gates remain open.
+
 **FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
 keeps the validated U3 order, binds on each rest mesh, and samples the actual
 finite-element surface. Overlap uses the selected face and half-thickness
@@ -929,7 +989,7 @@ optional backend checks skipped.
 **Decision: FL4 complete locally.** Select **NGSolve 6.2.2608 with SciPy
 1.18.1** for offline FL5 shell equilibrium. This is a feasibility decision,
 not a shipped dependency or proof of arbitrary-panel accuracy. IPC Toolkit
-remains a separate contact candidate for FL8, not part of this shell solver.
+was a separate candidate at this stage; FL8 later integrated it as optional contact.
 
 Windows x64, CPython 3.14.10; rotations are left/right in degrees, energy is
 in N mm, and the residual column is the largest mixed residual infinity
@@ -971,4 +1031,4 @@ meshes and chart changes for directors near `-Z` have not been verified.
 No optional package is imported on normal workbench startup. Check the
 target host ABI and packaging separately in FH1.
 
-**Next by machine:** Offline, start FL8 with the selected backend. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
+**Next by machine:** Offline, specify and run FL9 with the selected backends. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.

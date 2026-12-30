@@ -1,4 +1,4 @@
-"""Optional ordinary-Python shell equilibrium with ideal joins, no contact."""
+"""Optional ordinary-Python shell equilibrium with ideal joins and frictionless contact."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -6,6 +6,7 @@ import math
 import warnings
 
 from .flex_bonds import GlueBondResult, GlueCellResult, GlueSampleResult, RegisteredGlueBond, _bind_bonds
+from .flex_contact import ContactPairResult, ContactSettings, _ShellContact
 from .flex_material import ShellStiffness
 from .flex_mesh import DeformedPanel, MeshedPanel
 from .flex_stitches import (
@@ -61,6 +62,7 @@ class EquilibriumResult:
     failure: str | None
     stitches: tuple[StitchSeamResult, ...] = ()
     bonds: tuple[GlueBondResult, ...] = ()
+    contact: tuple[ContactPairResult, ...] = ()
 
 
 def _shell_fields(ng, displacement, director_parameters):
@@ -271,10 +273,11 @@ def _gauges(panels, joins, loaded):
 def solve_shell_equilibrium(
     panels: tuple[ShellPanel, ...], *, stitches: tuple[StitchSeam, ...] = (),
     bonds: tuple[RegisteredGlueBond, ...] = (), pieces: tuple[PatternPiece, ...] = (),
+    contact: ContactSettings | None = None,
     gravity_m_s2: Vector3 = (0, 0, 0),
     load_steps: int = 3, max_iterations: int = 30,
 ) -> EquilibriumResult:
-    """Solve shells with point stitches and area-averaged adhesive constraints."""
+    """Solve shells with ideal joins and, if requested, frictionless skin contact."""
     if not panels or len({p.panel.instance.instance_id for p in panels}) != len(panels):
         raise ValueError("Supply at least one shell panel with unique instance IDs")
     if len(gravity_m_s2) != 3 or not all(map(math.isfinite, gravity_m_s2)):
@@ -302,6 +305,9 @@ def solve_shell_equilibrium(
                     for panel, layout in zip(panels, layouts, strict=True))
     ends = np.cumsum([s.space.ndof + len(s.multipliers) for s in systems])
     offsets = (0, *ends[:-1])
+    collision = (_ShellContact(ng, systems, offsets, ends[-1], contact, seams, patches, bonds)
+                 if contact is not None else None)
+
     def compile_pairs(join, pairs):
         a, b = join.sides
         return tuple((_ShellPoint(ng, systems[a], left, join.offsets[0]),
@@ -363,9 +369,13 @@ def solve_shell_equilibrium(
         jacobian.eliminate_zeros()
         return jacobian, np.asarray(gaps), tuple(outcomes), tuple(bonded), bond_errors
 
-    def state():
+    def state(positions=None):
         jacobian, join_gaps, outcomes, bonded, bond_errors = join_state()
         join_force = jacobian.T @ join_multipliers
+        contact_results, active = (), ()
+        if collision is not None and positions is not None:
+            contact_force, contact_results, active = collision.response(positions)
+            join_force += contact_force
         errors, norms, scaled = [], [], []
         for system, start in zip(systems, offsets, strict=True):
             residual, gap = system.errors()
@@ -378,18 +388,32 @@ def solve_shell_equilibrium(
         scaled.extend(pair.gap_mm / _GAP_TOL for seam in outcomes for pair in seam.pairs)
         scaled.extend(error / _GAP_TOL for error in bond_errors)
         merit = float(np.linalg.norm(scaled, np.inf)) if np.all(np.isfinite(scaled)) else math.inf
-        return errors, norms, merit, jacobian, join_gaps, outcomes, bonded, bond_errors
+        return errors, norms, merit, jacobian, join_gaps, outcomes, bonded, bond_errors, contact_results, active
 
     failure = None
     steps = load_steps if loaded else 1
+    positions = collision.positions() if collision is not None else None
+    if collision is not None:
+        diagnostics = collision.diagnose(positions)
+        infeasible = next((p for p in diagnostics if p.clearance_mm is not None and p.clearance_mm <= 1e-8), None)
+        if infeasible is not None:
+            _, norms, _, _, _, outcomes, bonded, _, _, _ = state()
+            return EquilibriumResult(
+                tuple(s.result(ng, n) for s, n in zip(systems, norms, strict=True)), 0, False,
+                f"{infeasible.first_instance} / {infeasible.second_instance}: contact requires a strictly "
+                f"feasible start; clearance {infeasible.clearance_mm:g} mm",
+                outcomes, bonded, diagnostics,
+            )
     for increment in range(1, steps + 1):
         fraction = increment / steps
         load.Set(fraction)
-        errors, norms, merit, jacobian, join_gaps, outcomes, bonded, bond_errors = state()
+        errors, norms, merit, jacobian, join_gaps, outcomes, bonded, bond_errors, contact_results, active = state(positions)
         for _ in range(max_iterations):
             if not math.isfinite(merit) or merit <= 1:
                 break
             tangent = block_diag([system.tangent() for system in systems], format="csc")
+            if collision is not None and active:
+                tangent += collision.tangent(active)
             if len(join_multipliers):
                 # The offset Jacobian enters both force balance and the constraint rows.
                 # Use the shell Hessian as the quasi-Newton block for curved join constraints.
@@ -420,12 +444,16 @@ def solve_shell_equilibrium(
                     s.values[:] = previous + factor * update[:s.space.ndof]
                     s.multipliers[:] = multipliers + factor * update[s.space.ndof:]
                 join_multipliers[:] = previous_joins + factor * join_update
+                attempted_positions = collision.positions() if collision is not None else None
+                if collision is not None and not collision.clear_step(positions, attempted_positions):
+                    continue
                 try:
-                    attempted = state()
+                    attempted = state(attempted_positions)
                 except _CollapsedShellFace:
                     continue
                 if attempted[2] < merit:
-                    errors, norms, merit, jacobian, join_gaps, outcomes, bonded, bond_errors = attempted
+                    errors, norms, merit, jacobian, join_gaps, outcomes, bonded, bond_errors, contact_results, active = attempted
+                    positions = attempted_positions
                     break
             else:
                 for s, (previous, multipliers) in zip(systems, storage, strict=True):
@@ -439,8 +467,10 @@ def solve_shell_equilibrium(
             offenders.extend(seam.seam_id for seam in outcomes if any(not p.gap_mm <= _GAP_TOL for p in seam.pairs))
             offenders.extend(bond.joint_id for bond, error in zip(bonded, bond_errors, strict=True)
                              if not error <= _GAP_TOL)
+            if not offenders and collision is not None:
+                offenders.extend(f"{p.first_instance} / {p.second_instance}" for p in contact_results if p.active)
             failure = failure or ("iteration budget exhausted" if math.isfinite(merit) else "nonfinite residual")
             failure = f"{', '.join(offenders)}: {failure} at load fraction {fraction:g}"
             break
     return EquilibriumResult(tuple(s.result(ng, n) for s, n in zip(systems, norms, strict=True)),
-                             fraction, failure is None, failure, outcomes, bonded)
+                             fraction, failure is None, failure, outcomes, bonded, contact_results)
