@@ -75,6 +75,18 @@ All checks are **Local**. Compare coordinates in millimetres within `1e-9`; comp
 | On a `20×10` mm outline at `(0,0)`, place a 2 mm half-size cross at `(20,10)`. | The print bounds extend to `(22,12)` so both arms remain printable. |
 | Reuse fold ID `fold` for a cross, use a nonfinite centre, or set a nonpositive/nonfinite size. | Reject with `ValueError` rather than producing ambiguous or invalid instructions. |
 
+### L19 test oracle: inspect placed punch pairs
+
+**Status: complete locally.** [The curved seam and translated pair checks](../tests/test_seam_alignment.py) passed in the 74-test local suite. H5 remains open.
+
+All checks are **Local**. Compare world coordinates and gaps in millimetres within `1e-9`; compare tolerance flags exactly.
+
+| Setup | Expected result and verification |
+|---|---|
+| Pair opposing radius-5 upper and lower semicircles traversing left to right with punches at start, midpoint and end. Use identity poses and tolerance 1 mm. | The ordered gaps are `(0,10,0)` and only the second pair is outside tolerance. Its world positions are `(0,5,0)` and `(0,-5,0)`. |
+| Compare local pair `(2,3)` and `(2,3)` with a second pose translated by `(0,0,1)` and the first unchanged. | World positions are `(2,3,0)` and `(2,3,1)`. A 1 mm gap is not outside a 1 mm tolerance and the input pair remains unchanged. |
+| Give a negative/nonfinite tolerance or no pairs. | Raise `ValueError` rather than reporting a passing inspection. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

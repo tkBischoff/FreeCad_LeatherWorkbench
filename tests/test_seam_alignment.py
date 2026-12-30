@@ -1,11 +1,15 @@
 import math
 import unittest
 
+from freecad.leatherworking.core.paths import Arc, Path
+from freecad.leatherworking.core.patterns import StitchRow, pair_stitch_rows
 from freecad.leatherworking.core.seam_alignment import (
     StraightSeam,
     align_straight_seam,
+    inspect_punch_pairs,
     seam_endpoint_gaps,
 )
+from freecad.leatherworking.core.transforms import Frame, RigidTransform
 
 
 _NORMAL = (0, 0, 1)
@@ -73,3 +77,33 @@ class SeamAlignmentTests(unittest.TestCase):
         for angle, tolerance in ((math.inf, 0), (0, -1), (0, math.nan), (0, math.inf)):
             with self.subTest(angle=angle, tolerance=tolerance), self.assertRaises(ValueError):
                 align_straight_seam(seam, seam, angle=angle, reverse_moving=False, tolerance=tolerance)
+
+    def test_curved_seam_inspection_exposes_gap_between_matching_endpoints(self):
+        length = 5 * math.pi
+        upper = StitchRow(
+            "upper", Path((Arc((0, 0), 5, math.pi, -math.pi),)), explicit_distances=(0, length / 2, length)
+        )
+        lower = StitchRow(
+            "lower", Path((Arc((0, 0), 5, math.pi, math.pi),)), explicit_distances=(0, length / 2, length)
+        )
+        pairs = pair_stitch_rows(upper, lower, reverse_second=False, tolerance=0)
+        identity = RigidTransform(Frame((0, 0, 0), (1, 0, 0), _NORMAL))
+        checks = inspect_punch_pairs(pairs, identity, identity, tolerance=1)
+        self.assertVector(tuple(check.gap for check in checks), (0, 10, 0))
+        self.assertEqual(tuple(check.outside_tolerance for check in checks), (False, True, False))
+        self.assertVector(checks[1].first, (0, 5, 0))
+        self.assertVector(checks[1].second, (0, -5, 0))
+
+    def test_punch_gap_uses_supplied_poses_and_inclusive_tolerance(self):
+        identity = RigidTransform(Frame((0, 0, 0), (1, 0, 0), _NORMAL))
+        lifted = RigidTransform(Frame((0, 0, 1), (1, 0, 0), _NORMAL))
+        pairs = (((2, 3), (2, 3)),)
+        (check,) = inspect_punch_pairs(pairs, identity, lifted, tolerance=1)
+        self.assertEqual((check.first, check.second, check.gap), ((2, 3, 0), (2, 3, 1), 1))
+        self.assertFalse(check.outside_tolerance)
+        self.assertEqual(pairs, (((2, 3), (2, 3)),))
+        for tolerance in (-1, math.nan, math.inf):
+            with self.subTest(tolerance=tolerance), self.assertRaisesRegex(ValueError, "tolerance"):
+                inspect_punch_pairs(pairs, identity, lifted, tolerance=tolerance)
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            inspect_punch_pairs((), identity, lifted, tolerance=1)

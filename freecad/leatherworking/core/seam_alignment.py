@@ -1,8 +1,10 @@
-"""Rigid placement and endpoint gap checks for straight edge joins."""
+"""Rigid placement for straight seams and gap inspection for placed seams."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 import math
 
+from .paths import Point
 from .transforms import Frame, RigidTransform, Vector3
 
 
@@ -81,3 +83,36 @@ def seam_endpoint_gaps(
     if not all(math.isfinite(gap) for gap in gaps):
         raise ValueError("Seam endpoint gaps must be finite")
     return gaps
+
+
+@dataclass(frozen=True)
+class PunchPairCheck:
+    """World positions and millimetre gap for one pair in seam order."""
+
+    first: Vector3
+    second: Vector3
+    gap: float
+    outside_tolerance: bool
+
+
+def inspect_punch_pairs(
+    pairs: Sequence[tuple[Point, Point]],
+    first_pose: RigidTransform,
+    second_pose: RigidTransform,
+    *,
+    tolerance: float,
+) -> tuple[PunchPairCheck, ...]:
+    """Measure existing XY correspondences without changing their order or poses."""
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Punch gap tolerance must be finite and nonnegative")
+    if not pairs:
+        raise ValueError("Provide at least one punch pair to inspect")
+    checks = []
+    for index, (first, second) in enumerate(pairs, start=1):
+        a = first_pose.apply_point((*first, 0))
+        b = second_pose.apply_point((*second, 0))
+        gap = math.dist(a, b)
+        if not math.isfinite(gap):
+            raise ValueError(f"Punch pair {index}: gap must be finite")
+        checks.append(PunchPairCheck(a, b, gap, gap > tolerance))
+    return tuple(checks)
