@@ -131,6 +131,19 @@ All checks are **Local**. Compare coordinates and gaps within 0.000000001 mm. A 
 | Already placed spans `(0,0,0)` to `(4,0,0)` and `(4,0,2)` to `(0,0,1)` with reversed correspondence | Endpoint gaps in fixed order are `1` and `2` mm. Measuring them does not align or mutate either span. |
 | Identical or nonfinite endpoints, zero or nonperpendicular normal, nonfinite angle, negative or nonfinite length tolerance | Reject with `ValueError`. |
 
+### L9 test oracle
+
+**Status: complete.** The four L9 cases in [test_folds.py](../tests/test_folds.py) passed locally on Python 3.14 and 3.15. Splitting regions and assigning marks in FreeCAD remain H6.
+
+All checks are **Local**. Compare positions and distances within 0.000000001 mm. Angles are signed radians about the hinge start-to-end direction by the right-hand rule.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Hinge `(2,3,4)` to `(5,3,4)`; fold point `(3,5,4)` by `+pi/2` or `-pi/2` | The point starts 2 mm in `+Y` from the hinge. It arrives at `(3,3,6)` or `(3,3,2)` respectively. The two hinge endpoints and `(3,3,4)` stay fixed. Reversing the hinge reverses the positive rotation. |
+| Hinge `(0,0,0)` to `(1,1,0)`; fold by `pi` | The half-turn about the XY diagonal maps `(1,0,0)` to `(0,1,0)` and `+Z` to `-Z`. |
+| First fold `+pi/2` about `+X` at the origin; second fold `+pi/2` about the carried-forward hinge `(0,0,2)` to `(4,0,2)` | Source points `(1,3,0)` and `(3,3,0)` first reach `(1,0,3)` and `(3,0,3)`, then `(1,-1,2)` and `(3,-1,2)`. The points remain 2 mm apart and the source geometry is unchanged. |
+| Zero angle, identical or nonfinite hinge endpoints, or a nonfinite angle | Zero angle leaves points unchanged. Invalid hinges and nonfinite angles raise `ValueError`. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
@@ -160,4 +173,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Start now:** L1–L8 are complete. L9 (straight fold transforms) and L10 (flat face alignment) can proceed independently. Write a test oracle for each before implementation. H0 is still the first FreeCAD handoff and can run independently of the remaining local work. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Start now:** L1–L9 are complete. L10 (flat face alignment) is next; write its test oracle before implementation. H0 is still the first FreeCAD handoff and can run independently of the remaining local work. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.

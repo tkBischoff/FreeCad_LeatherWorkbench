@@ -1,11 +1,10 @@
-"""Right-handed rigid transforms for preview geometry, with positions in mm."""
+"""Right-handed rigid transforms for preview geometry, in mm and radians."""
 
 from dataclasses import dataclass
 import math
 
 
 Vector3 = tuple[float, float, float]
-_ZERO: Vector3 = (0, 0, 0)
 _PARALLEL_TOLERANCE = 1e-12
 
 
@@ -77,6 +76,35 @@ class RigidTransform:
     def between(cls, source: Frame, target: Frame) -> "RigidTransform":
         """Map geometry on the source frame to matching coordinates on the target."""
         return cls(target).compose(cls(source).inverse())
+
+    @classmethod
+    def around_axis(cls, start: Vector3, end: Vector3, *, angle: float) -> "RigidTransform":
+        """Rotate about the directed hinge from start to end by signed radians."""
+        if not math.isfinite(angle):
+            raise ValueError("Fold angle must be finite")
+        x0, y0, z0 = _finite(start, "Fold axis start")
+        x1, y1, z1 = _finite(end, "Fold axis end")
+        axis = _unit((x1 - x0, y1 - y0, z1 - z0), "Fold axis")
+        cosine, sine = math.cos(angle), math.sin(angle)
+
+        def rotate(vector: Vector3) -> Vector3:
+            x, y, z = vector
+            ax, ay, az = axis
+            cx, cy, cz = _cross(axis, vector)
+            parallel = (1 - cosine) * _dot(axis, vector)
+            return (
+                cosine * x + sine * cx + parallel * ax,
+                cosine * y + sine * cy + parallel * ay,
+                cosine * z + sine * cz + parallel * az,
+            )
+
+        # Translate by p - R(p) so rotation leaves the hinge anchor p fixed.
+        rx, ry, rz = rotate(start)
+        return cls(Frame(
+            (x0 - rx, y0 - ry, z0 - rz),
+            rotate((1, 0, 0)),
+            rotate((0, 0, 1)),
+        ))
 
     def apply_point(self, point: Vector3) -> Vector3:
         """Apply rotation and translation to a point."""
