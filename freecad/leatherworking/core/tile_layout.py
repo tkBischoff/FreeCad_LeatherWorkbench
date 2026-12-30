@@ -74,6 +74,11 @@ class TileGrid:
     tiles: tuple[Tile, ...]
 
 
+def printable_area(paper: PaperSize, margins: Insets) -> Rect:
+    """Return the sheet area inside the configured printer margins."""
+    return _inset_rect(Rect(0, 0, paper.width, paper.height), margins, "Margins")
+
+
 def layout_tiles(
     bounds: Rect,
     paper: PaperSize,
@@ -87,15 +92,7 @@ def layout_tiles(
     Margins and guide reservations are additive per edge. Apply the same
     overlap on both axes; it must be smaller than either viewport dimension.
     """
-    for label, inset in (("Margins", margins), ("Guide reservations", guides)):
-        if any(not 0 <= value < math.inf for value in (inset.left, inset.bottom, inset.right, inset.top)):
-            raise ValueError(f"{label} must be finite and nonnegative")
-    left, bottom = margins.left + guides.left, margins.bottom + guides.bottom
-    right = paper.width - (margins.right + guides.right)
-    top = paper.height - (margins.top + guides.top)
-    if left >= right or bottom >= top:
-        raise ValueError("Margins and guide reservations must leave a positive viewport")
-    viewport = Rect(left, bottom, right, top)
+    viewport = _inset_rect(printable_area(paper, margins), guides, "Guide reservations")
     if not 0 <= overlap < min(viewport.width, viewport.height):
         raise ValueError("Overlap must be nonnegative and smaller than both viewport dimensions")
 
@@ -106,9 +103,26 @@ def layout_tiles(
     for row, (row_start, row_end) in enumerate(rows, start=1):
         for column, (x_min, x_max) in enumerate(columns, start=1):
             source_clip = Rect(x_min, -row_end, x_max, -row_start)
-            page_clip = Rect(left, top - source_clip.height, left + source_clip.width, top)
+            page_clip = Rect(
+                viewport.x_min,
+                viewport.y_max - source_clip.height,
+                viewport.x_min + source_clip.width,
+                viewport.y_max,
+            )
             tiles.append(Tile(len(tiles) + 1, row, column, source_clip, page_clip))
     return TileGrid(paper, viewport, tuple(tiles))
+
+
+def _inset_rect(bounds: Rect, inset: Insets, label: str) -> Rect:
+    if any(not 0 <= value < math.inf for value in (inset.left, inset.bottom, inset.right, inset.top)):
+        raise ValueError(f"{label} must be finite and nonnegative")
+    left = bounds.x_min + inset.left
+    bottom = bounds.y_min + inset.bottom
+    right = bounds.x_max - inset.right
+    top = bounds.y_max - inset.top
+    if left >= right or bottom >= top:
+        raise ValueError(f"{label} must leave a positive area")
+    return Rect(left, bottom, right, top)
 
 
 def _axis_clips(

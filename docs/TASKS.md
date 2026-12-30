@@ -73,6 +73,19 @@ All checks are **Local**, in millimetres. Compare calculated coordinates to with
 | A4 without margins, guides or overlap; source bounds `(0,0)–(420,100)` | Exactly two tiles. The first ends and the second begins at source `x=210`; do not add an empty page at `x=420`. |
 | Nonfinite, inverted or zero-area bounds; negative or nonfinite margins, guide space or overlap; margins plus guides consume an axis; overlap equals or exceeds either usable dimension | Reject with `ValueError` rather than returning an invalid or empty layout. |
 
+### L5 test oracle
+
+**Status: complete.** The four L5 cases in [test_print_plan.py](../tests/test_print_plan.py) passed locally on Python 3.14 and 3.15. Rendering the plan is H9; physical verification is V3.
+
+All checks are **Local**. Compare coordinates within 0.000000001 mm. The default 10 mm printer margins and guide bands (6 mm on the left, right and bottom; 14 mm at the top) reserve space outside the pattern viewport. Registration crosses are centred 3 mm into the bands and extend 1 mm in each direction.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| An A4 print of a `300×400` mm **Body** (quantity 2), followed by an `80×50` mm mirrored **Pocket** | The first page is calibration only. The viewport is `(16,16)–(194,273)` so the Body uses four tiles: `P1-R1-C1`, `P1-R1-C2`, `P1-R2-C1`, `P1-R2-C2`. The Pocket uses `P2-R1-C1` on page 6. The print plan preserves each name, quantity, and handedness. |
+| Same Body, with default 10 mm overlap | The first column ends at source `x=178`, the second starts at `x=168`, so both sets of horizontal join marks correspond to source `x=173` (page `x=189` and `x=21`). The first row ends at source `y=143`, the second starts at `y=153`, so vertical join marks correspond to source `y=148` (page `y=21` and `y=268`). Marks stay in the guide bands. Only the right/lower tile gets trim ticks on the registration axis. |
+| A4 and Letter with the default margins | The separate calibration square measures `100×100` mm without scaling. On A4 it spans `(55,179)–(155,279)`: the top of the printable area is `287` and leaves an 8 mm label band. Calibration, notes, tile labels and full guide marks are inside the printable area; tile labels are outside the pattern viewport. Include the two-axis scale check, Actual Size/100% instructions, and distinct cut, stitch, punch, fold and alignment symbols. |
+| No pieces, a blank name, an invalid quantity, or margins leaving too little room for the check page | Reject with `ValueError` rather than producing a misleading or empty print plan. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
