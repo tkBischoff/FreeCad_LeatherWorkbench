@@ -99,17 +99,27 @@ class StitchCountOption:
 def feasible_stitch_counts(
     first: SeamSpan, second: SeamSpan, *, min_pitch: float, max_pitch: float, tolerance: float,
 ) -> Iterator[StitchCountOption]:
-    """List ascending shared counts with both pitches in the inclusive mm interval."""
+    """List ascending shared counts whose reported pitches are in the inclusive mm interval."""
     _validate_seam_lengths(first, second, tolerance)
     if not (0 < min_pitch <= max_pitch < math.inf):
         raise ValueError("Pitch range must be finite, positive and ordered")
     a, b = Fraction(first.length), Fraction(second.length)
-    min_gaps = max(1, math.ceil(max(a, b) / Fraction(max_pitch)))
-    max_gaps = math.floor(min(a, b) / Fraction(min_pitch))
-    return (
-        StitchCountOption(gaps + 1, float(a / gaps), float(b / gaps))
-        for gaps in range(min_gaps, max_gaps + 1)
-    )
+    # Include exact ratios that round to a boundary; check midpoint ties on conversion.
+    lower = (Fraction(math.nextafter(min_pitch, 0)) + Fraction(min_pitch)) / 2
+    upper = Fraction(max_pitch)
+    next_pitch = math.nextafter(max_pitch, math.inf)
+    if math.isfinite(next_pitch):
+        upper = (upper + Fraction(next_pitch)) / 2
+    min_gaps = max(1, math.ceil(max(a, b) / upper))
+    max_gaps = math.floor(min(a, b) / lower)
+
+    def options() -> Iterator[StitchCountOption]:
+        for gaps in range(min_gaps, max_gaps + 1):
+            first_pitch, second_pitch = float(a / gaps), float(b / gaps)
+            if min_pitch <= min(first_pitch, second_pitch) and max(first_pitch, second_pitch) <= max_pitch:
+                yield StitchCountOption(gaps + 1, first_pitch, second_pitch)
+
+    return options()
 
 
 def _validate_seam_lengths(first: SeamSpan, second: SeamSpan, tolerance: float) -> None:

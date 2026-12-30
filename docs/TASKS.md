@@ -215,6 +215,8 @@ These are **Local** checks, with `1e-9` mm coordinate tolerance. Use a flat `8×
 
 These are **Local**. Two 24 mm spans allow gaps of `24/6`, `24/7`, `24/8` mm in the inclusive 3–4 mm interval, so the only counts are 7, 8 and 9. The 3.6–3.8 mm interval gives no count. With 24 and 25 mm spans and a 1 mm length tolerance, both sides meet 3–4 mm only at counts 8 and 9; verify each actual pitch within `1e-9` mm and verify that the same spans reject at 0.5 mm tolerance. Recommending counts never changes either source span or any marks.
 
+**Local regression oracle:** On two 12 mm spans with a 2.0 to 2.4 mm inclusive pitch range, five and six gaps produce six and seven punches respectively, at displayed pitches of 2.4 and 2.0 mm on both sides. A range of exactly 2.4 mm still includes six punches; lowering only the upper limit to the next representable float below 2.4 mm excludes that option. Check counts exactly and compare the reported pitches with the given bounds.
+
 ### L36 test oracle: plan straight pricking-iron placements
 
 **Status: complete locally.** [The iron layout and incompatibility checks](../tests/test_bench.py) passed in the 99-test local suite. Physical use was not verified.

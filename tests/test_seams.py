@@ -31,6 +31,20 @@ class SeamTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first.*24 mm.*second.*25 mm"):
             feasible_stitch_counts(first, partner, min_pitch=3, max_pitch=4, tolerance=0.5)
 
+    def test_feasible_counts_include_decimal_pitch_boundaries(self):
+        first = horizontal_span("Pocket", 0, 0, 12)
+        second = horizontal_span("Backing", 5, 0, 12)
+        for lower, upper, expected in (
+            (2, 2.4, ((6, 2.4, 2.4), (7, 2, 2))),
+            (2.4, 2.4, ((6, 2.4, 2.4),)),
+            (2, math.nextafter(2.4, 0), ((7, 2, 2),)),
+        ):
+            with self.subTest(lower=lower, upper=upper):
+                options = feasible_stitch_counts(first, second, min_pitch=lower, max_pitch=upper, tolerance=0)
+                self.assertEqual(
+                    tuple((option.count, option.first_pitch, option.second_pitch) for option in options), expected,
+                )
+
     def assertPairs(self, actual, first_x, second_x):
         expected = tuple(zip(((x, 0) for x in first_x), ((x, 5) for x in second_x)))
         self.assertEqual(len(actual), len(expected))
