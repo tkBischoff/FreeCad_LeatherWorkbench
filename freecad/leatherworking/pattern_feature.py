@@ -70,6 +70,25 @@ def _closed_wires(shape, source):
     return wires
 
 
+def _reject_touching_contours(wires, source):
+    context = _piece_context(source)
+    for first_index, first in enumerate(wires):
+        for second_index in range(first_index + 1, len(wires)):
+            second = wires[second_index]
+            try:
+                distance = first.distToShape(second)[0]
+            except Exception as exc:
+                raise PatternGeometryError(
+                    f"{context}: could not check contours {first_index + 1} and "
+                    f"{second_index + 1} for contact ({exc})"
+                ) from exc
+            if distance <= _PLANE_TOLERANCE_MM:
+                raise PatternGeometryError(
+                    f"{context}: contours {first_index + 1} and {second_index + 1} "
+                    "touch or intersect; keep cutouts separate from the outer outline"
+                )
+
+
 def _make_valid_face(wires, source):
     context = _piece_context(source)
     try:
@@ -129,6 +148,7 @@ def validated_local_pattern_shape(source, subname=None):
     """Return one validated cut face in millimetre-valued local XY."""
     shape = _source_shape_in_world(source, subname)
     wires = _closed_wires(shape, source)
+    _reject_touching_contours(wires, source)
     face = _make_valid_face(wires, source)
     return _local_xy_face(face, source)
 
