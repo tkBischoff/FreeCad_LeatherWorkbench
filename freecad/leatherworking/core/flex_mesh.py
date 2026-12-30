@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from fractions import Fraction
 import math
 
 from .paths import Point
@@ -56,11 +57,24 @@ class RestMesh:
         for loop in self.cutout_loops:
             if len(loop) < 3 or len(set(loop)) != len(loop):
                 raise ValueError("Cutout loop needs at least three distinct vertex indices")
+            forward = bool(edges[loop[0], loop[1]])
             for a, b in zip(loop, (*loop[1:], loop[0])):
                 edge = (min(a, b), max(a, b))
                 if edge in claimed or edges[a, b] + edges[b, a] != 1:
                     raise ValueError("Cutout loop must use unshared mesh boundary edges")
+                if bool(edges[a, b]) != forward:
+                    raise ValueError("Cutout loop must follow a consistent mesh boundary")
                 claimed.add(edge)
+
+            # With material on the left (CCW triangles), a hole turns clockwise
+            # at its leftmost, then lowest, corner. Test that one turn exactly.
+            corner = min(range(len(loop)), key=lambda i: self.vertices[loop[i]])
+            ax, ay = map(Fraction, self.vertices[loop[corner - 1]])
+            bx, by = map(Fraction, self.vertices[loop[corner]])
+            cx, cy = map(Fraction, self.vertices[loop[(corner + 1) % len(loop)]])
+            turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx)
+            if (turn if forward else -turn) >= 0:
+                raise ValueError("Cutout loop must enclose a hole, not material")
 
 
 @dataclass(frozen=True)
@@ -103,9 +117,9 @@ class DeformedPanel:
 
     def __post_init__(self) -> None:
         if len(self.vertices) != len(self.panel.mesh.vertices) or not all(
-            math.isfinite(v) for point in self.vertices for v in point
+            len(point) == 3 and all(map(math.isfinite, point)) for point in self.vertices
         ):
-            raise ValueError(f"{self.panel.instance.instance_id}: supply one finite position per rest vertex")
+            raise ValueError(f"{self.panel.instance.instance_id}: supply one finite XYZ position per rest vertex")
 
     def sample(self, landmark: BoundLandmark) -> Vector3:
         if landmark.panel is not self.panel:

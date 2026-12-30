@@ -38,6 +38,10 @@ class FlexibleMeshTests(unittest.TestCase):
         triangles = ((0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5),
                      (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7))
         panel = MeshedPanel(PatternInstance("front", "panel"), RestMesh(vertices, triangles, "grain", ((4, 5, 6, 7),)))
+        RestMesh(vertices, triangles, "grain", ((7, 6, 5, 4),))
+        for outer in ((0, 1, 2, 3), (3, 2, 1, 0)):
+            with self.subTest(outer=outer), self.assertRaisesRegex(ValueError, "enclose a hole"):
+                RestMesh(vertices, triangles, "grain", (outer,))
         with self.assertRaisesRegex(ValueError, "hole.*outside"):
             panel.bind("hole", (5, 5))
         self.assertEqual(panel.bind("edge", (4, 5)).rest_point, (4, 5))
@@ -46,3 +50,10 @@ class FlexibleMeshTests(unittest.TestCase):
                 RestMesh(vertices, (indices,), "grain")
         with self.assertRaisesRegex(ValueError, "mesh boundary"):
             RestMesh(vertices, triangles, "grain", ((0, 5, 4),))
+
+    def test_deformed_positions_require_xyz_at_construction(self):
+        mesh = RestMesh(((0, 0), (10, 0), (0, 10)), ((0, 1, 2),), "grain")
+        panel = MeshedPanel(PatternInstance("front", "panel"), mesh)
+        for point in ((0, 0), (0, 0, 0, 1)):
+            with self.subTest(point=point), self.assertRaisesRegex(ValueError, "front.*XYZ"):
+                DeformedPanel(panel, ((0, 0, 0), (10, 0, 0), point))

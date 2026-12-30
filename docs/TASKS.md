@@ -698,6 +698,16 @@ The following are part of the task definitions above. Equations are reference mo
 
 **Local evidence:** FL1's strip benchmark, FL2's material profiles and FL3's rest mesh/landmark checks passed. The baseline suite ran 131 tests with two optional checks skipped. All 131 passed in an isolated Windows x64 CPython 3.14 environment with both candidate packages.
 
+**FL3-R1 oracle (local; depends on FL3):** On the FL3 ring, accept the inner
+square as a cutout in either traversal order and reject the outer square in
+either order. For a three-vertex panel, reject XY and four-coordinate deformed
+positions with `ValueError` at construction; the existing XYZ translation and
+sampling checks must still pass.
+
+**FL3-R1 result:** Passed both cutout traversals, both outer-boundary
+rejections and the coordinate-count checks. Baseline: 132 tests, two
+optional backend checks skipped.
+
 **FL4 candidate evidence (not selection):**
 
 | Candidate | Verified locally | Remaining gap |
