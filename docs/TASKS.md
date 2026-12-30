@@ -223,6 +223,12 @@ These are **Local**. An 11-hole, 4 mm pitch row on a 40 mm straight line and a f
 
 This is **Local**. Plan a `300×400` mm A4 Body under default margins and overlap, then select `P1-R2-C2`. Its source clip is `(168,0)` to `(300,153)` and translation is `(-152,120)` mm, within `1e-9`. It retains page 5 and its neighbors `P1-R1-C2` and `P1-R2-C1`, with registration crosses on page `y=268` and `x=21` respectively. The selected tile equals the original full-plan tile, including label and trim marks. An unknown ID raises an error and does not select or regenerate any tile.
 
+### L38 test oracle: report measured calibration errors
+
+**Status: complete locally.** [The calibration report checks](../tests/test_calibration.py) passed in the 103-test local suite. H9 and V3 remain open.
+
+These are **Local** checks on supplied millimetre readings. With a 0.5 mm tolerance and nominal 100 mm in each case, measurements X=99.5, Y=100.25 and join=100.75 give signed errors `-0.5`, `+0.25` and `+0.75`; only the join fails. With a different nominal join of 60 mm and reading 59.5, the join passes exactly at the lower limit. Missing readings leave that check unverified, independently of other checks. Reject invalid nominal lengths, readings or tolerance. No scale factor is computed; H9/V3 still require real output and measurements.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
