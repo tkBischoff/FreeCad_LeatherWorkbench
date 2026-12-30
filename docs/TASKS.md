@@ -22,12 +22,9 @@ one runnable order per track, not a requirement to finish unrelated branches:
 
 **Clarify before running these gates:**
 
-- **FL4:** Freeze the coupon width, lateral boundary conditions, rigid-motion
-  gauge, three mesh spacings and energy-error tolerance before collecting
-  results. For example, 10 mm width and `nu=0` make `D11=10` or `80 N mm`
-  correspond to the FL1 rigidities of `100` or `800 N mm²` without a
-  cylindrical-versus-free-strip correction. Measure each segment's rotation;
-  do not impose the expected split or fix the end-to-end distance.
+- **FL4:** Use the fixed [shell benchmark procedure](#fl4-shell-benchmark-procedure)
+  before collecting backend results. The setup is specified; the solve and
+  acceptance checks remain open.
 - **FL5-FL9:** Put force/moment residual limits in the FL5 oracle; define the
   local stitch/bond contact exclusions and penetration limit before FL8.
   FL7's sliding-ply control can prescribe common curvature without solving
@@ -698,7 +695,26 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For t
 
 **FL3 oracle (local):** On the 10 mm right triangle bind `(2,3)` with weights `(0.5,0.2,0.3)`. Subdivide at the edge midpoints and rebind from XY; applying translation `(4,-2,7)` mm to either mesh yields `(6,1,7)` mm within `1e-9`. With two instances of the original mesh, sample distinct deformations and reject a landmark bound to the other instance or the old mesh. On a supplied 10 x 10 mm square ring missing the central `(4,4)`–`(6,6)` mm square, `(5,5)` must be rejected; `(4,5)` is a valid cutout edge point. Reject collinear or clockwise elements, out-of-range indices and a claimed cutout edge that is not a mesh boundary. Face and instance identity are explicit; no FreeCAD topology is evaluated.
 
-**FL4 oracle (local):** In an optional real backend, prescribe the affine maps `(X,Y) -> (0,Y,-X)` and `(X,Y) -> (1.1 X,Y,0)` on a unit-square planar mesh. Expect Green strain `(G11,G22,G12)=(0,0,0)` and `(0.105,0,0)` respectively within `1e-10`, with principal stretches `(1,1)` and `(1.10,1)` within `1e-10`. For the contact candidate move one of two congruent triangles from `z=2` to `z=-2` mm past the other at `z=0`; both endpoints are clear at 1.5 mm minimum separation, but the swept step is not. Motion away from the stationary triangle to `z=3` is clear. For the two-strip shell solve reproduce FL1's supports and rotations (0.2 degrees), halving mesh spacing twice on the same geometry; final change must be below 0.2 degrees. Compare cylindrical bending energy to the analytical density in the table below. An import, affine field evaluation, contact query, or upstream example with different supports is not evidence that the full gate passes.
+**FL4 oracle (local):** In an optional real backend, prescribe the affine maps `(X,Y) -> (0,Y,-X)` and `(X,Y) -> (1.1 X,Y,0)` on a unit-square planar mesh. Expect Green strain `(G11,G22,G12)=(0,0,0)` and `(0.105,0,0)` respectively within `1e-10`, with principal stretches `(1,1)` and `(1.10,1)` within `1e-10`. A rigidly rotated flat patch must also remain flat in the backend's bending measure: the area RMS of each curvature-change component must be at most `1e-10 mm^-1` (including inter-element contributions, if applicable). For the contact candidate move one of two congruent triangles from `z=2` to `z=-2` mm past the other at `z=0`; both endpoints are clear at 1.5 mm minimum separation, but the swept step is not. Motion away from the stationary triangle to `z=3` is clear. The shell checks below are separate from these affine and contact checks. An import, affine field evaluation, contact query, or upstream example with different supports is not evidence that the full gate passes.
+
+#### FL4 shell benchmark procedure
+
+Both fixtures are **local, ordinary Python with the real candidate backend**.
+Use mm, N and radians for inputs. On both fixtures use structured square cells
+of side `h = 5, 2.5, 1.25 mm` in both directions. If triangular elements are
+used, split each cell on the same diagonal. Keep element order, formulation
+and convergence criteria fixed across refinements, and record them. A failed
+solve or missing bending-energy evaluation is not a pass.
+
+| Fixture | Setup and independent acceptance check |
+|---|---|
+| **Two-strip equilibrium** | Use one flat, 100 x 10 mm coupon (`0 <= X <= 100`, `-5 <= Y <= 5`), with the stiffness interface on the mesh line `X=50`. It is one continuous shell, with continuous displacement and tangent across the interface, not a hinge or a stitch. Use independent isotropic membrane and bending matrices: `nu=0`, membrane `A11=1000 N/mm` everywhere, and bending `(D11_left,D11_right)=(10,10),(80,10),(10,80) N mm` in separate runs. Use `A22=A11`, `D22=D11`, zero coupling and engineering-shear entries `A66=A11/2`, `D66=D11/2`. |
+| **Coupon loading and gauge** | Leave the long edges and both end translations free of physical constraints, with no external force, gravity or contact. Remove only the six global rigid modes: set the left section's width-averaged position at the origin. Align its width-averaged longitudinal tangent with `+X` and align the perpendicular component of its width-averaged transverse tangent with `+Y`. This is equivalent to removing the global modes algebraically; do not fix individual left-edge nodes or force an edge to stay straight. Impose only the right section's signed bend angle of `pi/6` relative to the left, using the section-angle readout below. Do not prescribe an interior angle, end spacing, or a full right-edge pose. |
+| **Coupon readout** | At `X=0,50,100`, average the deformed local longitudinal unit tangents across the width, then measure their signed angles in the left section's `XZ` plane (`+X` toward `-Z` is positive). Use the shell's reconstructed tangent at the sections; report the recovery method and use the same method at all refinements. Subtract consecutive section angles to obtain the two segment rotations. With `B=10 mm * D11`, the common-moment oracle gives `(15,15)`, `(10/3,80/3)` and `(80/3,10/3)` degrees respectively. For every case, both finest-mesh angles must be within 0.2 degrees of their references, and each angle must change by less than 0.2 degrees from `h=2.5` to `h=1.25 mm`. |
+| **Prescribed cylinder energy** | Use the same 100 x 10 mm rest domain with uniform `D11=8 N mm`, `nu=0`, and map it to `(50 sin(X/50), Y, 50 (cos(X/50)-1))` mm. This is a prescribed deformation, not an equilibrium solve: represent it with the candidate's interpolation and any required director data, then evaluate its discrete **bending** energy, not its total or membrane energy. The exact map is an isometry, with longitudinal curvature magnitude `1/50 mm^-1`. The independent reference is `0.5 * 8 / 50^2 = 0.0016 N/mm` per rest area, or `1.6 N mm` over `1000 mm²`. Require absolute error at most `0.032 N mm` (2%) on the finest mesh and a change of less than `0.016 N mm` (1% of reference) between the last two meshes. Record all three energies. |
+
+These are synthetic numerical acceptance limits, not leather-model accuracy
+claims. Record all three resolutions for each run, including failed cases.
 
 The following are part of the task definitions above. Equations are reference models for synthetic checks, not a requirement to implement a particular paper or a claim that real leather is isotropic. Use mm, N, N mm and radians internally. Derive expected numbers independently of the backend; record mesh resolution, boundary conditions, strain convention and tolerances before running a benchmark.
 
