@@ -236,6 +236,7 @@ def create_pattern_definition(doc, source, subname=None):
     try:
         obj = doc.addObject("Part::FeaturePython", "PatternDefinition")
         PatternDefinition(obj, source, piece_name=name, subname=subname)
+        obj.ViewObject.Proxy = 0
         obj.Shape = local_shape
         obj.ViewObject.ShapeColor = (0.82, 0.62, 0.34)
         obj.ViewObject.LineColor = (0.15, 0.12, 0.08)

@@ -288,7 +288,7 @@ These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fr
 
 ### H1 test oracle: create and persist a pattern definition
 
-**Status: complete on Linux FreeCAD 26.3.** The command, geometry-kernel validation, source recompute, undo, and `.FCStd` persistence checks passed on the verified host. Ordinary-Python checks cover command wiring only; they do not stand in for kernel or document behavior.
+**Status: creation acceptance passed; immediate view-provider visibility fix pending host retest.** The command, geometry-kernel validation, source recompute, undo, and `.FCStd` persistence checks passed on the verified host. Ordinary-Python checks cover command wiring only; they do not stand in for kernel or document behavior.
 
 | Setup | Expected result and independent basis |
 |---|---|
@@ -300,7 +300,7 @@ These are **FreeCAD** checks on a Linux installation of FreeCAD 26.3, using a fr
 
 Use the FreeCAD kernel for planar, wire, face and self-intersection validation. Geometry comparisons use `1e-6` mm and area comparisons use `1e-6` mm²; inspect wire counts, property values, source identity and undo/save outcomes exactly.
 
-**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Host acceptance passed: source sketch edits recomputed the pattern, undo restored the prior width, and save/reopen preserved the pattern and nondefault face, quantity, thickness and mirrored metadata. The 40 x 20 mm rectangle with a radius-2 mm circular cutout produced two wires and area `787.4336293856408` mm². Open, tangent, self-intersecting and nonplanar contours were rejected with piece-specific errors. Selecting a planar face subelement from a box succeeded; the selected 40 x 5 mm side produced one wire and area `200` mm². The user confirmed that a 40 x 20 mm sketch on the XZ plane mapped into local XY as expected.
+**Implementation evidence:** Added the Create Pattern command and linked parametric definition, including local XY shape generation and kernel-backed validation. Local verification: `python -B -m unittest discover -s tests -v` passed (142 tests, 10 optional skips). Host creation acceptance passed: source sketch edits recomputed the pattern, undo restored the prior width, and save/reopen preserved the pattern and nondefault face, quantity, thickness and mirrored metadata. The 40 x 20 mm rectangle with a radius-2 mm circular cutout produced two wires and area `787.4336293856408` mm². Open, tangent, self-intersecting and nonplanar contours were rejected with piece-specific errors. Selecting a planar face subelement from a box succeeded; the selected 40 x 5 mm side produced one wire and area `200` mm². A 40 x 20 mm sketch on the XZ plane mapped into local XY as expected. The user then reported the new object was invisible with a disabled eye until FreeCAD restart; creation now attaches the default Part view provider, pending host retest.
 
 ### L1 test oracle
 
@@ -641,7 +641,7 @@ Add menu/toolbar/context entries with the H task that delivers each working comm
 
 ## FreeCAD integration tasks
 
-**Implementation environment: FreeCAD required for every H task; none can be completed offline. H0 and H1 are complete; H2-H14 remain pending.** Continue with H2 or another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
+**Implementation environment: FreeCAD required for every H task; none can be completed offline. H0 is complete; H1's creation checks passed but its immediate-visibility fix needs host retest; H2-H14 remain pending.** Continue with H2 or another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
 
 | ID | Depends on | Test environment | Deliverable and acceptance |
 |---|---|---|---|
