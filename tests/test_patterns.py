@@ -6,6 +6,12 @@ from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
     FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
 )
+from freecad.leatherworking.core.print_geometry import map_tile_geometry
+from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
+from freecad.leatherworking.core.seam_references import (
+    SeamReferenceError, SeamRowReference, resolve_seam_rows,
+)
+from freecad.leatherworking.core.tile_layout import PaperSize
 
 
 def rectangle(x, y, width, height):
@@ -107,3 +113,54 @@ class PatternTests(unittest.TestCase):
             pair_stitch_rows(pitch_row, explicit_row, reverse_second=False, tolerance=1e-9),
             tuple((point, point) for point in points),
         )
+
+
+class SeamReferenceTests(unittest.TestCase):
+    def setUp(self):
+        outline = rectangle(0, 0, 8, 6)
+        row = StitchRow("edge", Path((Line((1, 1), (7, 1)),)), pitch=2)
+        self.pocket = PatternPiece(
+            PatternMetadata("pocket", "Pocket", "grain", 1.5), outline, stitch_rows=(row,)
+        )
+        self.back = PatternPiece(
+            PatternMetadata("back", "Backing", "grain", 1.5), outline,
+            stitch_rows=(replace(row, pitch=3),),
+        )
+        self.front = PatternInstance("front", "pocket")
+        self.rear = PatternInstance("rear", "back")
+        self.first = SeamRowReference("front", "pocket", "edge")
+        self.second = SeamRowReference("rear", "back", "edge")
+
+    def resolve(self, instances, pieces):
+        return resolve_seam_rows("pocket-seam", self.first, self.second, instances, pieces)
+
+    def test_removed_row_does_not_bind_to_identical_geometry_or_block_print(self):
+        instances = (self.front, self.rear)
+        first, second = self.resolve(instances, (self.back, self.pocket))
+        self.assertIs(first, self.pocket.stitch_rows[0])
+        self.assertIs(second, self.back.stitch_rows[0])
+
+        spare = replace(first, mark_id="spare")
+        pieces = (replace(self.pocket, stitch_rows=(spare,)), self.back)
+        with self.assertRaisesRegex(SeamReferenceError, "pocket-seam.*pocket.*missing row 'edge'"):
+            self.resolve(instances, pieces)
+        plan = build_print_plan(tuple(PrintPiece.from_pattern(piece) for piece in pieces), PaperSize.A4)
+        self.assertEqual(
+            [map_tile_geometry(piece, page.tile).stitch_rows[0].mark_id
+             for piece, page in zip(pieces, plan.tiles, strict=True)],
+            ["spare", "edge"],
+        )
+
+    def test_missing_ambiguous_and_reassigned_ids_are_distinguished(self):
+        for instances, pieces, message in (
+            ((self.rear,), (self.pocket, self.back), "missing instance 'front'"),
+            ((self.front, self.front, self.rear), (self.pocket, self.back), "ambiguous instance 'front'"),
+            ((self.front, self.rear), (self.back,), "missing piece 'pocket'"),
+            ((self.front, self.rear), (self.pocket, self.pocket, self.back), "ambiguous piece 'pocket'"),
+            ((replace(self.front, piece_id="back"), self.rear), (self.pocket, self.back),
+             "instance 'front'.*'pocket'.*'back'"),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(
+                SeamReferenceError, f"pocket-seam.*{message}"
+            ):
+                self.resolve(instances, pieces)

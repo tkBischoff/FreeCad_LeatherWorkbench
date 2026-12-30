@@ -46,6 +46,17 @@ All checks are **Local**. Compare coordinates in millimetres within `1e-9`; comp
 | On a `20×10` mm outline at `(0,0)`, place a full radius-2 circle at `(10,0)` as a cutout, a stitch line from `(19,4)` to `(23,4)`, a fold from `(0,0)` to `(-1,5)`, and a glue region spanning `(2,9)` to `(6,13)`. | The combined printable bounds are `(-1,-2)` to `(23,13)`. Verify that each layer contributes its own extreme; no assembly pose is an input. |
 | Derive bounds from an outline consisting only of a horizontal line with no other geometry. | Reject with `ValueError` naming the piece; do not make a zero-height tile. |
 
+### L16 test oracle: resolve seam references after edits
+
+**Status: complete locally.** [Reference and print checks](../tests/test_patterns.py) passed in the 68-test local suite. H3 remains open.
+
+All checks are **Local**. Compare IDs exactly. FreeCAD recompute and reopen remain H3.
+
+| Setup | Expected result and verification |
+|---|---|
+| An assembly joins `front` / `pocket` / `edge` to `rear` / `back` / `edge` in seam `pocket-seam`. Resolve with both rows present, then replace the pocket's row with identical geometry named `spare`. | Initially resolve each row from its own definition. After the edit, raise an assembly-reference error naming `pocket-seam`, `pocket` and `edge`; neither `spare` nor the other piece's `edge` is substituted. Both pieces still produce one A4 tile each and retain their actual mapped rows. |
+| Remove or duplicate the referenced `front` instance or `pocket` definition. Separately, reassign `front` to `back` even though `back` has `edge`. | Report the missing or ambiguous ID in `pocket-seam`; reassignment reports the saved and current piece IDs instead of rebinding to the new piece. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
