@@ -524,6 +524,14 @@ These are the decisions behind the [planned commands and panels](./INTERFACE-PLA
 
 **U3 implemented locally:** Call `preview_seam` with a `SeamProposal` both for preview and again with current definitions before acceptance. Use `authored` with two row picks (no count override) or `include-both` and a shared count when a pick is an explicit path. The preview retains the proposal, ordered local positions and registration result. The instance, registration and mixed-span regressions passed in the 113-test local suite.
 
+### U4 test oracle
+
+- **Local:** On A4 choose B then A (both named Pocket), with 60 x 30 mm and 80 x 40 mm outlines. Expect calibration page 1, mirrored flesh B on page 2 (`P1-R1-C1`, Cut 1), and unmirrored grain A on page 3 (`P2-R1-C1`, Cut 2). `map_pattern_tiles` on the same plan must map B's and A's widths in that order, within `1e-9` mm, regardless of the input definition list order.
+- **Local:** Reject empty, unknown, and ambiguous selections. Change A's quantity after planning and verify the same plan cannot map the newer A as if the sheet preview were current.
+- **FreeCAD and printer, open:** H11 must use one plan for preview and rendering with actual H9 vector output; V3 checks physical scale.
+
+**U4 implemented locally:** `plan_pattern_export` resolves the selected IDs and returns a `PrintPlan` whose `sheets` list is calibration-first. Pass that plan and current definitions to `map_pattern_tiles`; rebuild the plan if mapping rejects a stale snapshot. `test_selected_definition_order_drives_summary_and_mapping` passed in the 114-test local suite.
+
 ### What the FreeCAD implementer should plug in
 
 **All rows below: implement on the FreeCAD machine (No for offline implementation in this split).** Each H ID remains a separate task with its original acceptance checks below. The U IDs in this table are additional prerequisites for the corresponding host action; the L IDs are reusable logic, not new work.

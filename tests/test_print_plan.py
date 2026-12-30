@@ -1,6 +1,10 @@
+from dataclasses import replace
 import unittest
 
-from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
+from freecad.leatherworking.core.paths import Line, Path
+from freecad.leatherworking.core.patterns import PatternMetadata, PatternPiece
+from freecad.leatherworking.core.print_geometry import map_pattern_tiles
+from freecad.leatherworking.core.print_plan import PrintPiece, TilePage, build_print_plan, plan_pattern_export
 from freecad.leatherworking.core.tile_layout import Insets, PaperSize, Rect
 
 
@@ -12,6 +16,34 @@ def example_pieces():
 
 
 class PrintPlanTests(unittest.TestCase):
+    def test_selected_definition_order_drives_summary_and_mapping(self):
+        def rectangle(width, height):
+            corners = ((0, 0), (width, 0), (width, height), (0, height), (0, 0))
+            return Path(tuple(Line(start, end) for start, end in zip(corners, corners[1:])))
+
+        a = PatternPiece(PatternMetadata("A", "Pocket", "grain", 1, quantity=2), rectangle(80, 40))
+        b = PatternPiece(PatternMetadata("B", "Pocket", "flesh", 1, mirrored=True), rectangle(60, 30))
+        plan = plan_pattern_export(("B", "A"), (a, b), PaperSize.A4)
+        self.assertIs(plan.sheets[0], plan.calibration)
+        self.assertEqual([page.page_number for page in plan.sheets], [1, 2, 3])
+        self.assertEqual(
+            [(page.tile_id, page.piece.piece_id, page.piece.face, page.piece.mirrored, page.piece.quantity)
+             for page in plan.sheets if isinstance(page, TilePage)],
+            [("P1-R1-C1", "B", "flesh", True, 1), ("P2-R1-C1", "A", "grain", False, 2)],
+        )
+        self.assertIn("Cut 2", plan.tiles[1].label)
+        for geometry, expected in zip(map_pattern_tiles(plan, (a, b)), (60, 80), strict=True):
+            self.assertAlmostEqual(geometry.outline.segments[0].length, expected, delta=1e-9)
+        for ids, pieces, message in (
+            ((), (a, b), "at least one"),
+            (("A", "C"), (a, b), "missing pattern piece 'C'"),
+            (("A",), (a, a, b), "ambiguous pattern piece 'A'"),
+        ):
+            with self.subTest(ids=ids, message=message), self.assertRaisesRegex(ValueError, message):
+                plan_pattern_export(ids, pieces, PaperSize.A4)
+        with self.assertRaisesRegex(ValueError, "P2-R1-C1.*stale print plan.*'A'"):
+            map_pattern_tiles(plan, (replace(a, metadata=replace(a.metadata, quantity=3)), b))
+
     def test_replacement_retains_original_tile_clip_and_join_guides(self):
         plan = build_print_plan((PrintPiece("Body", Rect(0, 0, 300, 400)),), PaperSize.A4)
         page = plan.replacement_tile("P1-R2-C2")

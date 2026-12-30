@@ -15,6 +15,7 @@ _TRIM_LENGTH = 2
 _CALIBRATION_SIZE = 100
 _LABEL_HEIGHT = 8
 _MIN_NOTES_HEIGHT = 42
+_DEFAULT_MARGINS = Insets(left=10, bottom=10, right=10, top=10)
 
 
 @dataclass(frozen=True)
@@ -137,6 +138,11 @@ class PrintPlan:
     calibration: CalibrationPage
     tiles: tuple[TilePage, ...]
 
+    @property
+    def sheets(self) -> tuple[CalibrationPage | TilePage, ...]:
+        """List the actual pages to summarize, in print order."""
+        return (self.calibration, *self.tiles)
+
     def replacement_tile(self, tile_id: str) -> TilePage:
         """Return the original page instructions without rebuilding or renumbering."""
         for page in self.tiles:
@@ -149,7 +155,7 @@ def build_print_plan(
     pieces: Sequence[PrintPiece],
     paper: PaperSize,
     *,
-    margins: Insets = Insets(left=10, bottom=10, right=10, top=10),
+    margins: Insets = _DEFAULT_MARGINS,
     overlap: float = 10,
 ) -> PrintPlan:
     """Plan a check page followed by each piece's tiles in selection order."""
@@ -178,6 +184,28 @@ def build_print_plan(
                 )
             )
     return PrintPlan(paper, printable, calibration, tuple(pages))
+
+
+def plan_pattern_export(
+    selected_ids: Sequence[str],
+    pieces: Sequence[PatternPiece],
+    paper: PaperSize,
+    *,
+    margins: Insets = _DEFAULT_MARGINS,
+    overlap: float = 10,
+) -> PrintPlan:
+    """Resolve the ordered flat selection and snapshot it for summary and tile mapping."""
+    by_id: dict[str, list[PatternPiece]] = {}
+    for piece in pieces:
+        by_id.setdefault(piece.metadata.piece_id, []).append(piece)
+    selected = []
+    for piece_id in selected_ids:
+        matches = by_id.get(piece_id, [])
+        if len(matches) != 1:
+            problem = "missing" if not matches else "ambiguous"
+            raise ValueError(f"Print selection: {problem} pattern piece {piece_id!r}")
+        selected.append(PrintPiece.from_pattern(matches[0]))
+    return build_print_plan(selected, paper, margins=margins, overlap=overlap)
 
 
 def _calibration_page(printable: Rect) -> CalibrationPage:
