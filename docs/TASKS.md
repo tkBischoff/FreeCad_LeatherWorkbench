@@ -223,6 +223,8 @@ These are **Local**. An 11-hole, 4 mm pitch row on a 40 mm straight line and a f
 
 This is **Local**. Plan a `300×400` mm A4 Body under default margins and overlap, then select `P1-R2-C2`. Its source clip is `(168,0)` to `(300,153)` and translation is `(-152,120)` mm, within `1e-9`. It retains page 5 and its neighbors `P1-R1-C2` and `P1-R2-C1`, with registration crosses on page `y=268` and `x=21` respectively. The selected tile equals the original full-plan tile, including label and trim marks. An unknown ID raises an error and does not select or regenerate any tile.
 
+**Local regression oracle (L12/L25/L37):** Plan a 20 x 10 mm pattern with cut quantity 1. Mapping that plan against the same ID after changing its width to 30 mm, its quantity to 2, or its interior cut geometry while retaining its bounds must raise a stale-plan error naming the piece and tile. An unchanged equivalent definition must map normally; after rebuilding for the resized pattern, its mapped outline spans 30 mm within `1e-9` mm and the label says `Cut 2`.
+
 ### L38 test oracle: report measured calibration errors
 
 **Status: complete locally.** [The calibration report checks](../tests/test_calibration.py) passed in the 103-test local suite. H9 and V3 remain open.

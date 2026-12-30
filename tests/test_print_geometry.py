@@ -220,6 +220,23 @@ class PrintGeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate print selection: 'B'"):
             build_print_plan((selections[0], selections[0]), PaperSize.A4)
 
+    def test_pattern_edits_require_rebuilding_the_print_plan(self):
+        piece = PatternPiece(PatternMetadata("pocket", "Pocket", "grain", 1), rectangle(0, 0, 20, 10))
+        plan = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4)
+        resized = replace(piece, outline=rectangle(0, 0, 30, 10))
+        relabeled = replace(piece, metadata=replace(piece.metadata, quantity=2))
+        cutout = Path((Arc((10, 5), 1, 0, math.tau),))
+        for edited in (resized, relabeled, replace(piece, cutouts=(cutout,))):
+            with self.subTest(edited=edited), self.assertRaisesRegex(ValueError, "P1-R1-C1:.*stale.*pocket"):
+                map_pattern_tiles(plan, (edited,))
+
+        self.assertEqual(map_pattern_tiles(plan, (replace(piece),)), map_pattern_tiles(plan, (piece,)))
+        updated = replace(resized, metadata=relabeled.metadata)
+        rebuilt = build_print_plan((PrintPiece.from_pattern(updated),), PaperSize.A4)
+        (geometry,) = map_pattern_tiles(rebuilt, (updated,))
+        self.assertAlmostEqual(geometry.outline.segments[0].length, 30, delta=1e-9)
+        self.assertIn("Cut 2", rebuilt.tiles[0].label)
+
     def test_reference_face_and_handedness_label_without_reflecting_geometry(self):
         a, b, c = (0, 0), (20, 0), (0, 10)
         outline = Path((Line(a, b), Line(b, c), Line(c, a)))

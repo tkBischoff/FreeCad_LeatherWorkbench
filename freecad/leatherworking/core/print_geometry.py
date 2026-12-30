@@ -77,7 +77,7 @@ def map_tile_geometry(piece: PatternPiece, tile: Tile, *, include_glue: bool = T
 def map_pattern_tiles(
     plan: PrintPlan, pieces: Sequence[PatternPiece], *, include_glue: bool = True,
 ) -> tuple[TileGeometry, ...]:
-    """Map a pattern-derived plan in tile order, looking up definitions only by ID."""
+    """Map in tile order, rejecting definitions changed since planning."""
     by_id: dict[str, list[PatternPiece]] = {}
     for piece in pieces:
         by_id.setdefault(piece.metadata.piece_id, []).append(piece)
@@ -90,5 +90,10 @@ def map_pattern_tiles(
         if len(matches) != 1:
             problem = "missing" if not matches else "ambiguous"
             raise ValueError(f"{page.tile_id}: {problem} pattern piece {piece_id!r}")
-        geometry.append(map_tile_geometry(matches[0], page.tile, include_glue=include_glue))
+        piece = matches[0]
+        if page.piece.pattern is None:
+            raise ValueError(f"{page.tile_id}: plan lacks a pattern snapshot for {piece_id!r}")
+        if piece != page.piece.pattern:
+            raise ValueError(f"{page.tile_id}: stale print plan for piece {piece_id!r}; rebuild the plan")
+        geometry.append(map_tile_geometry(piece, page.tile, include_glue=include_glue))
     return tuple(geometry)

@@ -1,7 +1,7 @@
 """Page instructions in millimetres, independent of the PDF renderer."""
 
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 
 from .paths import Arc, Line, Point
@@ -25,6 +25,7 @@ class PrintPiece:
     mirrored: bool = False
     piece_id: str | None = None
     face: Face | None = None
+    pattern: PatternPiece | None = field(default=None, repr=False, compare=False, kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -60,7 +61,10 @@ class PrintPiece:
             bounds = Rect(min(xs), min(ys), max(xs), max(ys))
         except ValueError as error:
             raise ValueError(f"{metadata.name}: {error}") from error
-        return cls(metadata.name, bounds, metadata.quantity, metadata.mirrored, metadata.piece_id, metadata.face)
+        return cls(
+            metadata.name, bounds, metadata.quantity, metadata.mirrored, metadata.piece_id,
+            metadata.face, pattern=piece,
+        )
 
 
 def _extrema(segment: Line | Arc) -> Iterator[Point]:
