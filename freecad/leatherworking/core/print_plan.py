@@ -23,12 +23,15 @@ class PrintPiece:
     bounds: Rect
     quantity: int = 1
     mirrored: bool = False
+    piece_id: str | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("A print piece must have a name")
         if type(self.quantity) is not int or self.quantity < 1:
             raise ValueError(f"{self.name}: print quantity must be a positive integer")
+        if self.piece_id is not None and not self.piece_id.strip():
+            raise ValueError(f"{self.name}: print piece ID must not be blank")
 
     @classmethod
     def from_pattern(cls, piece: PatternPiece) -> "PrintPiece":
@@ -54,7 +57,7 @@ class PrintPiece:
             bounds = Rect(min(xs), min(ys), max(xs), max(ys))
         except ValueError as error:
             raise ValueError(f"{metadata.name}: {error}") from error
-        return cls(metadata.name, bounds, metadata.quantity, metadata.mirrored)
+        return cls(metadata.name, bounds, metadata.quantity, metadata.mirrored, metadata.piece_id)
 
 
 def _extrema(segment: Line | Arc) -> Iterator[Point]:
@@ -137,6 +140,12 @@ def build_print_plan(
     """Plan a check page followed by each piece's tiles in selection order."""
     if not pieces:
         raise ValueError("Select at least one piece to print")
+    seen: set[str] = set()
+    for piece in pieces:
+        if piece.piece_id is not None:
+            if piece.piece_id in seen:
+                raise ValueError(f"Duplicate print selection: {piece.piece_id!r}")
+            seen.add(piece.piece_id)
     printable = printable_area(paper, margins)
     calibration = _calibration_page(printable)
     pages = []

@@ -1,9 +1,11 @@
 """Translate flat pattern geometry into a tile's millimetre page coordinates."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .paths import Arc, Line, Path, Point
 from .patterns import AlignmentMark, FoldLine, GlueZone, PatternPiece
+from .print_plan import PrintPlan
 from .tile_layout import Rect, Tile
 
 
@@ -70,3 +72,23 @@ def map_tile_geometry(piece: PatternPiece, tile: Tile, *, include_glue: bool = T
             for mark in piece.alignment_marks
         ),
     )
+
+
+def map_pattern_tiles(
+    plan: PrintPlan, pieces: Sequence[PatternPiece], *, include_glue: bool = True,
+) -> tuple[TileGeometry, ...]:
+    """Map a pattern-derived plan in tile order, looking up definitions only by ID."""
+    by_id: dict[str, list[PatternPiece]] = {}
+    for piece in pieces:
+        by_id.setdefault(piece.metadata.piece_id, []).append(piece)
+    geometry = []
+    for page in plan.tiles:
+        piece_id = page.piece.piece_id
+        if piece_id is None:
+            raise ValueError(f"{page.tile_id}: plan lacks a pattern piece ID")
+        matches = by_id.get(piece_id, ())
+        if len(matches) != 1:
+            problem = "missing" if not matches else "ambiguous"
+            raise ValueError(f"{page.tile_id}: {problem} pattern piece {piece_id!r}")
+        geometry.append(map_tile_geometry(matches[0], page.tile, include_glue=include_glue))
+    return tuple(geometry)

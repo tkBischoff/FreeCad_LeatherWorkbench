@@ -6,7 +6,7 @@ from freecad.leatherworking.core.paths import Arc, Line, Path
 from freecad.leatherworking.core.patterns import (
     PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
 )
-from freecad.leatherworking.core.print_geometry import map_tile_geometry
+from freecad.leatherworking.core.print_geometry import map_pattern_tiles
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.tile_layout import PaperSize
 from freecad.leatherworking.core.transforms import Frame, RigidTransform, align_flat_faces
@@ -68,11 +68,9 @@ def preview_wallet(pocket, backing, pairs, spacing):
 
 
 def wallet_print(pocket, backing):
-    pieces = {
-        PrintPiece.from_pattern(piece): piece for piece in (pocket, backing)
-    }
-    plan = build_print_plan(tuple(pieces), PaperSize.A4)
-    return plan, tuple(map_tile_geometry(pieces[page.piece], page.tile) for page in plan.tiles)
+    pieces = pocket, backing
+    plan = build_print_plan(tuple(map(PrintPiece.from_pattern, pieces)), PaperSize.A4)
+    return plan, map_pattern_tiles(plan, pieces)
 
 
 class WalletWorkflowTests(unittest.TestCase):

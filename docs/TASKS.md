@@ -145,6 +145,12 @@ All checks are **Local**. Compare world positions within `1e-9` mm. Splitting ge
 | Set only the second angle to zero. Repeat with the anchor translated by `(3,4,5)` to verify pose composition. | With the identity anchor the tip becomes `(2,0,15)`; the middle stays `(2,0,5)`. With the translated anchor these results become `(5,4,20)` and `(5,4,10)`. Source marks and the supplied anchor are unchanged. |
 | Supply a cycle disconnected from the anchor, two parents for a child, or an unknown region. | Reject with `ValueError` rather than producing partial or ambiguous preview positions. |
 
+### L25 test oracle: print selection identity
+
+**Status: complete locally.** [The selection identity check](../tests/test_print_geometry.py) and [wallet fixture](../tests/test_wallet_workflow.py) passed in the 85-test local suite. H11 remains open.
+
+These are **Local** checks in millimetres. Select Pocket B then Pocket A, both with `(0,0)` to `(20,10)` bounds. Give B a radius-1 cutout centred at `(15,5)` and A a radius-1 cutout centred at `(5,5)`. A has cut quantity 2 and is referenced by three preview instances. Even when the current definitions are supplied in A/B order, the first tile set is `P1-R1-C1` with B's sole cutout at page `(31,268)` and the second is `P2-R1-C1` with A's sole cutout at `(21,268)` and label `Cut 2`. Compare IDs and label exactly and millimetre positions within `1e-9`. If B is missing or ambiguous, report its ID rather than binding A; reject duplicate named selections by ID.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

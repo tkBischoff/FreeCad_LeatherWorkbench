@@ -4,9 +4,9 @@ from dataclasses import replace
 
 from freecad.leatherworking.core.paths import Arc, Line, Path
 from freecad.leatherworking.core.patterns import (
-    AlignmentMark, FoldLine, GlueZone, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
+    AlignmentMark, FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
 )
-from freecad.leatherworking.core.print_geometry import map_tile_geometry
+from freecad.leatherworking.core.print_geometry import map_pattern_tiles, map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.tile_layout import PaperSize, Rect
 
@@ -191,6 +191,34 @@ class PrintGeometryTests(unittest.TestCase):
         for diameter in (0, -1, math.inf, math.nan):
             with self.subTest(diameter=diameter), self.assertRaisesRegex(ValueError, "edge.*diameter"):
                 replace(dots, hole_diameter=diameter)
+
+    def test_equal_display_names_and_bounds_do_not_mix_tile_geometry(self):
+        first = PatternPiece(
+            PatternMetadata("A", "Pocket", "grain", 1, quantity=2), rectangle(0, 0, 20, 10),
+            cutouts=(Path((Arc((5, 5), 1, 0, math.tau),)),),
+        )
+        second = replace(
+            first, metadata=replace(first.metadata, piece_id="B"),
+            cutouts=(Path((Arc((15, 5), 1, 0, math.tau),)),),
+        )
+        instances = tuple(PatternInstance(f"preview-{index}", "A") for index in range(3))
+        selections = PrintPiece.from_pattern(second), PrintPiece.from_pattern(first)
+        plan = build_print_plan(selections, PaperSize.A4)
+        self.assertEqual([(page.tile_id, page.piece.piece_id) for page in plan.tiles],
+                         [("P1-R1-C1", "B"), ("P2-R1-C1", instances[0].piece_id)])
+        self.assertEqual(plan.tiles[1].label, "P2-R1-C1 | Page 3 | Pocket | Cut 2")
+        mapped = map_pattern_tiles(plan, (first, second))
+        for geometry, expected in zip(mapped, ((31, 268), (21, 268)), strict=True):
+            (cutout,) = geometry.cutouts
+            (circle,) = cutout.segments
+            self.assertIsInstance(circle, Arc)
+            self.assertCoordinates(circle.center, expected)
+        with self.assertRaisesRegex(ValueError, "missing pattern piece 'B'"):
+            map_pattern_tiles(plan, (first,))
+        with self.assertRaisesRegex(ValueError, "ambiguous pattern piece 'B'"):
+            map_pattern_tiles(plan, (first, second, second))
+        with self.assertRaisesRegex(ValueError, "Duplicate print selection: 'B'"):
+            build_print_plan((selections[0], selections[0]), PaperSize.A4)
 
     def test_explicit_punches_pair_in_reverse_but_print_in_source_order(self):
         first = StitchRow(
