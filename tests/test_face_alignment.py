@@ -1,6 +1,7 @@
 import math
 import unittest
 
+from freecad.leatherworking.core.assembly import flat_stack_spacing
 from freecad.leatherworking.core.transforms import Frame, align_flat_faces
 
 
@@ -35,3 +36,22 @@ class FaceAlignmentTests(unittest.TestCase):
         for spacing in (-1, math.nan, math.inf, -math.inf):
             with self.subTest(spacing=spacing), self.assertRaisesRegex(ValueError, "spacing"):
                 align_flat_faces(frame, frame, spacing=spacing)
+
+    def test_stack_spacing_follows_the_fixed_face_normal(self):
+        fixed = Frame((10, 20, 30), (0, 0, 1), (1, 0, 0))
+        moving = Frame((2, 3, 4), (1, 0, 0), (0, 0, 1))
+        for clearance, expected_x in ((0, 11.5), (0.5, 12)):
+            with self.subTest(clearance=clearance):
+                spacing = flat_stack_spacing(2, 1, clearance=clearance)
+                placement = align_flat_faces(fixed, moving, spacing=spacing)
+                self.assertVector(placement.apply_point(moving.origin), (expected_x, 20, 30))
+
+    def test_invalid_dimensions_cannot_be_used_for_stack_spacing(self):
+        for fixed, moving, clearance, field in (
+            (0, 1, 0, "thickness"), (2, -1, 0, "thickness"), (math.inf, 1, 0, "thickness"),
+            (2, 1, -0.5, "clearance"), (2, 1, math.nan, "clearance"),
+            (1e308, 1e308, 1e308, "spacing"),
+        ):
+            with self.subTest(fixed=fixed, moving=moving, clearance=clearance):
+                with self.assertRaisesRegex(ValueError, field):
+                    flat_stack_spacing(fixed, moving, clearance=clearance)

@@ -87,6 +87,18 @@ All checks are **Local**. Compare world coordinates and gaps in millimetres with
 | Compare local pair `(2,3)` and `(2,3)` with a second pose translated by `(0,0,1)` and the first unchanged. | World positions are `(2,3,0)` and `(2,3,1)`. A 1 mm gap is not outside a 1 mm tolerance and the input pair remains unchanged. |
 | Give a negative/nonfinite tolerance or no pairs. | Raise `ValueError` rather than reporting a passing inspection. |
 
+### L20 test oracle: thickness-based stack spacing
+
+**Status: complete locally.** [Face alignment](../tests/test_face_alignment.py) and the [wallet fixture](../tests/test_wallet_workflow.py) passed in the 76-test local suite. H4 and H8 remain open.
+
+All checks are **Local**, in millimetres within `1e-9`.
+
+| Setup | Expected result and verification |
+|---|---|
+| Align a 1 mm lining against a 2 mm backing with its outward normal along `+X` and fixed anchor `(10,20,30)`. | The two half-thicknesses sum to `1.5` mm, so the moving anchor maps to `(11.5,20,30)` at contact. Add `0.5` mm clearance and expect `(12,20,30)`. |
+| Use the wallet fixture's two 1.5 mm panels with zero and 1.5 mm clearance. | The pocket origins are `(5,5,1.5)` and `(5,5,3)` respectively. Flat print plans and mapped punches and outlines are identical. |
+| Pass negative/nonfinite clearance, nonpositive/nonfinite thickness or a sum that overflows. | Reject with `ValueError`. The existing explicit spacing API and its validation remain unchanged. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

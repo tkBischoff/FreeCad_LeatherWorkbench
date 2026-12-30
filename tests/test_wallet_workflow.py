@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from freecad.leatherworking.core.assembly import AssemblyJoin, place_assembly
+from freecad.leatherworking.core.assembly import AssemblyJoin, flat_stack_spacing, place_assembly
 from freecad.leatherworking.core.paths import Arc, Line, Path
 from freecad.leatherworking.core.patterns import (
     PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
@@ -110,7 +110,8 @@ class WalletWorkflowTests(unittest.TestCase):
         pairs = pair_stitch_rows(
             pocket.stitch_rows[0], backing.stitch_rows[0], reverse_second=False, tolerance=1e-9
         )
-        first = preview_wallet(pocket, backing, pairs, 1.5)
+        thicknesses = (backing.metadata.thickness, pocket.metadata.thickness)
+        first = preview_wallet(pocket, backing, pairs, flat_stack_spacing(*thicknesses))
         plan, pages = wallet_print(pocket, backing)
 
         self.assertEqual(plan.calibration.page_number, 1)
@@ -121,7 +122,7 @@ class WalletWorkflowTests(unittest.TestCase):
         self.assertCoordinates(pages[0].stitch_rows[0].punches[22], (206 - 4 * math.pi, 215))
         self.assertCoordinates(pages[1].stitch_rows[0].punches[22], (38 - 4 * math.pi, 215))
 
-        edited = preview_wallet(pocket, backing, pairs, 3)
+        edited = preview_wallet(pocket, backing, pairs, flat_stack_spacing(*thicknesses, clearance=1.5))
         self.assertNotEqual(first.placements["pocket-preview"], edited.placements["pocket-preview"])
         self.assertEqual(first.placements["back-preview"], edited.placements["back-preview"])
         self.assertCoordinates(

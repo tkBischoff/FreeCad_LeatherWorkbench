@@ -8,6 +8,20 @@ import math
 from .transforms import RigidTransform, Vector3
 
 
+def flat_stack_spacing(
+    fixed_thickness: float, moving_thickness: float, *, clearance: float = 0,
+) -> float:
+    """Return mm between panel mid-surfaces for use with explicit face alignment."""
+    if not all(math.isfinite(value) and value > 0 for value in (fixed_thickness, moving_thickness)):
+        raise ValueError("Panel thicknesses must be finite and positive in mm")
+    if not math.isfinite(clearance) or clearance < 0:
+        raise ValueError("Face clearance must be finite and nonnegative in mm")
+    spacing = fixed_thickness / 2 + moving_thickness / 2 + clearance
+    if not math.isfinite(spacing):
+        raise ValueError("Flat stack spacing must be finite")
+    return spacing
+
+
 @dataclass(frozen=True)
 class AssemblyJoin:
     """Relative placement and ordered (fixed target, moving reference) pairs."""
