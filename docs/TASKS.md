@@ -633,7 +633,7 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction that d
 
 ## Flexible assembly logic (no FreeCAD)
 
-**Status: all pending; start FL1.** These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known triangulated domains; identify them as such.
+**Status:** FL1 is complete locally; FL2-FL9 remain open. These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known triangulated domains; identify them as such.
 
 **Handoff:** the host supplies validated flat domains, registered bond patches, persistent instance/mark IDs, material choices and user supports. The logic consumes material-space coordinates in mm and returns per-instance deformed positions and named diagnostics. Neither a document object nor a viewport selection belongs in a solver input. Deformed coordinates never become inputs to flat printing.
 
@@ -650,6 +650,8 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction that d
 | FL9: Sleeve and bag acceptance fixtures (B4) | FL8, L12 | Run the design's 200/230 mm sleeve with matched 100 mm seams, then a three-piece bottom/gusset case. Record supports, load, seeds, refinement, signed depths and both panels' curvature; **do not prescribe seam spacing or a flat back**. Check reflected solutions on the symmetric control, flag intersections/nonconvergence, and compare flat outlines, punches and mapped print geometry before and after. Record branch or mesh sensitivity rather than claiming a unique depth. |
 
 ### Mathematical acceptance criteria for FL1-FL9
+
+**FL1 oracle (local):** Prescribe `pi/6` rad for two continuous-tangent strips with free end translations. Use lengths `(50,50)` mm and rigidities `(100,100)`, `(800,100)`, then `(100,800)` N mm²: the angles in degrees are `(15,15)`, `(10/3,80/3)`, and `(80/3,10/3)`. With lengths `(50,100)` and rigidities `(100,100)`, expect `(10,20)` degrees and a common moment of `pi/9` N mm. Compare rotations within 0.2 degrees and the moment within `1e-9` N mm. Zero rotation gives zero angles and moment; negative rotation reverses both. Reject nonpositive or nonfinite lengths and rigidities and nonfinite imposed rotation. This is not a seam or shell test.
 
 The following are part of the task definitions above. Equations are reference models for synthetic checks, not a requirement to implement a particular paper or a claim that real leather is isotropic. Use mm, N, N mm and radians internally. Derive expected numbers independently of the backend; record mesh resolution, boundary conditions, strain convention and tolerances before running a benchmark.
 
@@ -688,4 +690,4 @@ The following are part of the task definitions above. Equations are reference mo
 
 **FV1 calibration oracle:** for a slender, laterally free strip in small-deflection cantilever bending, `B=P L³/(3 delta)` from a transverse tip force `P` and tip displacement `delta`. Synthetic `P=0.1 N, L=30 mm, delta=0.3 mm` gives `B=3000 N mm²`; it is a strip value, not plate `D11`. For an independent small-strain uniaxial tensile coupon with free lateral contraction, `E t=(P/w)/(delta_L/L)`; `P=2 N`, `w=10 mm`, 1% extension gives `20 N/mm`. Use slopes over a repeatable small-load range, record clamp compliance, grain direction and loading/unloading scatter. The two scalar tests alone do not identify Poisson ratio, anisotropy or nonlinear behavior. **FV2:** on held-out sections report signed depth bias and maximum absolute error per panel and chord, alongside replicate spread; do not refit those samples or average away a failed panel.
 
-**Next by machine:** FL1 is the first offline flexible task; FL2 and FL3 also have completed local prerequisites. On the FreeCAD machine start H0 and follow the MVP host dependencies. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
+**Next by machine:** FL2 and FL3 are ready offline. On the FreeCAD machine start H0 and follow the MVP host dependencies. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
