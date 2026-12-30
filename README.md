@@ -24,5 +24,6 @@ The manifest is for local development. Do not submit to Addon Manager until the 
 
 - [Requirements and acceptance examples](./docs/REQUIREMENTS.md)
 - [Ordered implementation backlog](./docs/TASKS.md)
+- [Workbench interface implementation plan](./docs/INTERFACE-PLAN.md)
 - [FreeCAD implementation research](./docs/FREECAD-IMPLEMENTATION.md)
 - [Comparable tools](./docs/COMPARABLE-TOOLS.md)
