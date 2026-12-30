@@ -1013,6 +1013,57 @@ off-collar collision control. The remaining equilibrium convergence
 blocker must be resolved without weakening contact or acceptance limits.
 FH4 and FV2 still depend on passing FL9.
 
+**FL9-R2 oracle (local; real IPC and NGSolve):** On the existing refined
+positive-seed sleeve, trace force (N), director residual (N mm), gauge
+and stitch gaps (mm), clearance (mm), and the reason each trial was
+rejected. If a Newton correction crosses a collision boundary, use
+IPC's collision-free fraction to find a smaller trial, then still check
+the swept step and residual before accepting it. In a separate check,
+move a 2 mm panel from `z=2 mm` through a fixed 1 mm panel at `z=0`.
+The 1.5 mm minimum separation permits at most `0.125` of a translation
+to `z=-2 mm`. For a translation to `z=-40000 mm` the bound is
+`0.5/40002`, below the previous smallest trial (`2^-15`). A fraction
+strictly inside the returned bound must pass CCD, while the full step
+must remain blocked. Zero safe progress must not become convergence.
+Run both symmetric controls and the sleeve/bag acceptance matrix with
+the same fixture, clearance, seam and equilibrium criteria.
+
+**FL9-R2 result (acceptance still open):** On the baseline refined
+positive control the gap closed in six Newton corrections. It then
+needed smaller residual-decreasing steps; at 30 corrections the largest
+force and director residuals were `0.0372 N` and `0.256 N mm`. It
+converged after 57 corrections with an extended diagnostic budget.
+The baseline refined positive sleeve stalled after eight corrections:
+CCD rejected all 16 trials, with no residual trials and a `9.87 mm`
+seam gap. The line search now uses IPC's safe fraction after a blocked
+full step; independent swept and residual checks still govern acceptance.
+The real-backend regression reached below the old backtracking floor.
+All 26 targeted tests passed; the ordinary suite passed (140 tests,
+nine optional skips). With the pinned backends, 159 tests passed
+without rerunning the unchanged long FL4 coupon.
+
+The full 13-case run at the original budget still exited 1. Both coarse
+controls reached `0.0785 mm` (down from `0.255 mm`); both refined
+controls stayed below `2.1e-10 mm`. The previously stalled positive
+refined sleeve reached `3.55 mm` at 30 corrections. The coarse sleeve
+gaps increased from about `3.05 mm` to `3.69 mm`; none are shape
+predictions. With diagnostic budgets of 100 corrections, both refined
+controls converged and passed the reflected-profile comparison. At 220
+corrections the refined positive sleeve reached `0.0930 mm` but still
+failed equilibrium (`30.6 N` and `92.1 N mm`). No last iterate in the
+13-case run had sampled penetration or changed flat geometry.
+
+**Remaining bag blocker:** For both documented collision skins,
+translate the bottom diagnostically so the first `back-base` punch
+coincides with its wall counterpart. In IPC's broad-phase candidates
+for this panel pair, four unmasked point/face pairs and eight unmasked
+edge/edge pairs contain the coincident punch vertices on both sides.
+The same contradiction exists at the other bottom punches: these
+primitives cannot maintain 1 mm clearance when the stitch gaps vanish.
+Resolve the original join collars on the collision skin itself; do not
+mask whole coarse faces outside the collars or modify the flat pattern.
+An increased iteration budget alone cannot solve this conflict.
+
 **FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
 keeps the validated U3 order, binds on each rest mesh, and samples the actual
 finite-element surface. Overlap uses the selected face and half-thickness

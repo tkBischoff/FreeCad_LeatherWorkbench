@@ -219,6 +219,11 @@ class _ContactPair:
         return self.ipc.is_step_collision_free(self.mesh, start[self.indices], end[self.indices], self.minimum,
                                                narrow_phase_ccd=self.ccd)
 
+    def step_limit(self, start, end):
+        return self.ipc.compute_collision_free_stepsize(
+            self.mesh, start[self.indices], end[self.indices], self.minimum, narrow_phase_ccd=self.ccd,
+        )
+
     def collisions(self, positions, margin):
         current = positions[self.indices]
         collisions = self.ipc.NormalCollisions()
@@ -347,6 +352,9 @@ class _ShellContact:
 
     def clear_step(self, old, new):
         return all(pair.continuous(old, new) for pair, _ in self.pairs)
+
+    def step_limit(self, old, new):
+        return min(pair.step_limit(old, new) for pair, _ in self.pairs)
 
     def diagnose(self, positions):
         return tuple(pair.diagnose(positions, inspect_intersections=True) for pair, _ in self.pairs)

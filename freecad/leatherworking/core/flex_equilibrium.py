@@ -445,28 +445,40 @@ def solve_shell_equilibrium(
             storage = [(s.values.copy(), s.multipliers.copy()) for s in systems]
             previous_joins = join_multipliers.copy()
             *updates, join_update = np.split(correction, ends)
+            factor = 1.0
+            collision_blocked = True
             for trial in range(16):
-                factor = 0.5**trial
+                if factor <= 0:
+                    continue
                 for s, (previous, multipliers), update in zip(systems, storage, updates, strict=True):
                     s.values[:] = previous + factor * update[:s.space.ndof]
                     s.multipliers[:] = multipliers + factor * update[s.space.ndof:]
                 join_multipliers[:] = previous_joins + factor * join_update
                 attempted_positions = collision.positions() if collision is not None else None
                 if collision is not None and not collision.clear_step(positions, attempted_positions):
+                    if trial == 0:
+                        # The safe fraction can be smaller than the backtracking budget can reach.
+                        factor = min(0.5, 0.9 * collision.step_limit(positions, attempted_positions))
+                    else:
+                        factor *= 0.5
                     continue
+                collision_blocked = False
                 try:
                     attempted = state(attempted_positions)
                 except _CollapsedShellFace:
+                    factor *= 0.5
                     continue
                 if attempted[2] < merit:
                     errors, norms, merit, jacobian, join_gaps, outcomes, bonded, bond_errors, contact_results, active = attempted
                     positions = attempted_positions
                     break
+                factor *= 0.5
             else:
                 for s, (previous, multipliers) in zip(systems, storage, strict=True):
                     s.values[:], s.multipliers[:] = previous, multipliers
                 join_multipliers[:] = previous_joins
-                failure = "Newton line search stalled"
+                failure = ("Newton line search stalled: no collision-free trial" if collision_blocked
+                           else "Newton line search stalled")
                 break
         if merit > 1:
             offenders = [s.shell.panel.instance.instance_id for s, (f, m, g) in zip(systems, norms, strict=True)

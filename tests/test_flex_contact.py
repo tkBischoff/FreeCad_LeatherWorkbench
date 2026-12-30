@@ -57,6 +57,22 @@ class RealIPCContactTests(unittest.TestCase):
         self.assertFalse(is_shell_contact_step_clear(start, end))
         self.assertTrue(is_shell_contact_step_clear(start, (base, _panel("upper", 3, 2))))
 
+    def test_swept_step_bound_can_be_smaller_than_fixed_backtracking_floor(self):
+        ipc, np = _ipc()
+        triangle = ((0, 0), (10, 0), (0, 10))
+        skins = (_Skin("base", 1, (triangle,)), _Skin("upper", 2, (triangle,)))
+        pair = next(p for p in _pairs(ipc, np, skins, ContactSettings()) if p.names == ("base", "upper"))
+        start = np.array([(*xy, z) for z in (0, 2) for xy in triangle], dtype=float)
+        for finish_z in (-2, -40000):
+            with self.subTest(finish_z=finish_z):
+                end = start.copy()
+                end[3:, 2] = finish_z
+                limit = pair.step_limit(start, end)
+                self.assertGreater(limit, 0)
+                self.assertLessEqual(limit, 0.5 / (2 - finish_z))
+                self.assertTrue(pair.continuous(start, start + (0.9 * limit) * (end - start)))
+                self.assertFalse(pair.continuous(start, end))
+
     def test_returning_strip_has_nonlocal_self_contact(self):
         center = ((0, 0), (4, 0), (8, 0), (10, 2), (8, 4), (4, 0.75), (0, 0.75))
         vertices = tuple((4 * i, y) for i in range(len(center)) for y in (0, 2))
