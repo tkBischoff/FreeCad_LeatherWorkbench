@@ -24,7 +24,7 @@ def _piece_context(source) -> str:
 def _source_shape_in_world(source, subname=None):
     """Get a copy with document/link placements applied by FreeCAD."""
     try:
-        options = {"transform": True}
+        options = {"transform": True, "needSubElement": subname is not None}
         if subname is not None:
             options["subname"] = subname
         shape = Part.getShape(source, **options)
