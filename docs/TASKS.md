@@ -235,6 +235,12 @@ These are **Local** checks on supplied millimetre readings. With a 0.5 mm tolera
 
 These are **Local** checks on a 40 mm square punched every 5 mm. From 35 to 10 mm, positive travel is 15 mm with distances `(35,0,5,10)` and original punch numbers `(8,1,2,3)`. Negative travel is 25 mm with distances `(35,30,25,20,15,10)` and numbers `(8,7,6,5,4,3)`. A closed authored row that includes both distance 0 and 40 must reference the start punch at most once in this selection, without changing its printed row. Reject open paths, unpunched endpoints and zero-length choices; never infer a travel direction. Compare distances within `1e-9` mm and punch numbers exactly.
 
+### H0 test oracle: real FreeCAD loader smoke test
+
+**Status: open.** Do not run FreeCAD on this system. An earlier isolated attempt found the workbench and icon in the selector on FreeCAD 26.3.0.20261203 (`bdfd04f95`), Python 3.13.18, Qt/PySide 6.11.3. The host logged access violations and the attempt did not confirm the Report view message, workbench switch or PDF APIs. Run the full check on a supported FreeCAD machine before relying on those results.
+
+These are **FreeCAD** checks on the target 26.3 Windows installation, using a fresh temporary user profile and the normal `Mod` discovery path (no forced add-on imports). Start the GUI with no open document; the Leatherworking workbench appears once with its icon. Activate it, check the Leatherworking menu and Installation status action, and run the action. The Report view contains `Leatherworking scaffold loaded. Pattern tools are not implemented yet.` Switch away and back and verify the menu/action occurs once and no loader error appears. Record the FreeCAD build, embedded Python, Qt and binding versions. Verify that the shipped Qt binding exposes the page-size/layout setters and `QPdfWriter` with `newPage`; this is an API availability check, not PDF correctness or H9/V3 acceptance.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
