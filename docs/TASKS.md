@@ -169,6 +169,12 @@ This is **Local**. Use a horizontal 12 mm row `edge` with ordered distances `(0,
 
 These are **Local** checks, with `1e-9` mm pairing tolerance. Save `2→18` mm on each of two 20 mm horizontal rows at pitch 2 mm. Expect nine pairs at X coordinates `2,4,...,18`. Grow the first path to 22 mm: the pairs and saved distances are unchanged. Shorten it to 15 mm with unchanged IDs: identify the seam, row and 18 mm out-of-range endpoint, distinct from a missing row. Restore the path and the original pairs resolve again. Change only the other row's pitch to 4 mm (with its first punch at 2 mm): both endpoints remain valid but five marks are incompatible with nine, so report the seam and the incompatible row rather than moving any punch.
 
+### L29 test oracle: preserve the last good export
+
+**Status: complete locally.** [The publication and rollback checks](../tests/test_export_files.py) passed in the 90-test local suite. H9 and H11 remain open.
+
+These are **Local** file-publication checks, not PDF validation. Begin with `pattern.pdf` containing `old`. A writer that saves `partial` and raises `OSError` must propagate the error, leave `old` byte-for-byte, and remove temporary output. A writer that returns without producing a file must fail without replacing `old`. On success, a writer that produces `new` replaces `old` exactly, with no staging files left beside the destination.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
