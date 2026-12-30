@@ -491,6 +491,13 @@ All acceptance examples below are **Local** and use the tolerances above unless 
 
 **Status:** Complete locally; the A4 and Letter regression failed before the fix and passed in the 118-test suite.
 
+### Local regression L2-R1: insets that meet at a single punch
+
+- **Local:** On 12 mm and 12.1 mm straight paths at 3 mm pitch, use inset pairs of 0.1/11.9 mm and 10.3/1.8 mm, respectively, in both orders. Their decimal sums equal the path lengths; verify exactly one punch at the start inset within `1e-9` mm. Adding 0.000001 mm to either end inset must report an overlong pair.
+- **FreeCAD, open:** H2 still verifies creation and editing through the real stitch-row tools.
+
+**Status:** Complete locally; the decimal inset regression failed before the fix and passed in the 120-test suite.
+
 ## Interface logic tasks (no FreeCAD required)
 
 These are the decisions behind the [planned commands and panels](./INTERFACE-PLAN.md), not another implementation of L1-L39. Completion evidence is recorded below each oracle. None depends on H0. For each task, record its oracle before coding, implement only that ID, run the README unittest command and commit the tested contract. Compare IDs, counts and ordering exactly; use `1e-9` mm for the numerical examples unless a different tolerance is specified.

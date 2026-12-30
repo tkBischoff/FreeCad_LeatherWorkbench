@@ -31,7 +31,11 @@ def pitch_distances(
         raise ValueError("Stitch insets must be finite and nonnegative")
     limit = path.length - end_inset
     if start_inset > limit:
-        raise ValueError("Stitch insets must not exceed the path length")
+        # Compare at the scale of the whole path, not the possibly tiny remainder.
+        excess = start_inset + end_inset - path.length
+        if max(start_inset, end_inset) > path.length or excess > math.ulp(path.length):
+            raise ValueError("Stitch insets must not exceed the path length")
+        limit = start_inset
 
     return _stitch_distances(start_inset, limit, pitch)
 
