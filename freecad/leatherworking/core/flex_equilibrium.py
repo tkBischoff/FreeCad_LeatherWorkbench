@@ -209,7 +209,12 @@ class _PanelSystem:
             for vertex, z in zip(self.mesh.vertices, shell.seed_z_mm, strict=True):
                 (index,) = linear.space.GetDofNrs(vertex)
                 linear.vec[index] = z
-            self.solution.components[0].Set(ng.CF((0, 0, linear)))
+            seeded_u, seeded_director = self.solution.components
+            seeded_u.Set(ng.CF((0, 0, linear)))
+            # Start the director normal to the seed instead of introducing artificial transverse shear.
+            gradient = ng.Grad(seeded_u)
+            normal = ng.Normalize(ng.CF((-gradient[2, 0], -gradient[2, 1], 1)))
+            seeded_director.Set(ng.CF((normal[0], normal[1])) / (1 + normal[2]))
         self.multipliers = np.zeros(len(rows))
         self.samples = tuple(_ShellPoint(ng, self, landmark, 0) for landmark in samples)
 

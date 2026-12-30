@@ -1098,6 +1098,46 @@ primitives did not resolve solver convergence. No last iterate had
 sampled penetration, and all flat snapshots matched exactly. Keep FL9
 open; do not use these iterates as shape predictions.
 
+**FL9-R4 oracle (local; real NGSolve):** Start a shell with the prescribed
+local-Z seed `z=0.25*x-0.5*y` (all coordinates in mm, no supports or gauge
+in the initialization check). Its mid-surface points must be unchanged
+from the prescribed seed and its initial director must be
+`(-0.25, 0.5, 1)/sqrt(1.3125)` everywhere. The transverse shear must be
+zero to `1e-12`; the nonzero in-plane strain of the seed must not
+be removed. Check the existing unseeded, supported, and stitched
+regressions. On the refined sleeve, use both seed signs and measure
+convergence with unchanged tolerances and contact enabled; report
+the original budget separately from any extended diagnostic run.
+
+**FL9-R4 result (acceptance still open):** After R3 the refined sleeve
+trace still rejected each full step over corrections 200–240. CCD
+identified both self-contact near the lower wall corners and contact
+between the walls near the upper-right seam. A 250-correction run
+reached `0.0682 mm` but did not converge. Initializing shell directors
+from the existing seed slopes avoids introducing transverse shear by
+starting a bowed shell with flat directors; the seed positions and
+equilibrium equations are unchanged.
+
+All 30 targeted real-backend tests passed, including the analytical
+sloped seed. The ordinary suite ran 142 tests with ten optional skips.
+At the original 30-correction budget the full command accepted 5/13
+cases: both coarse controls, the material-change control, and both
+coarse sleeves. Both refined sleeves converged at 31 corrections with
+an extended budget. At a separate 60-correction budget all eight
+nominal control and sleeve runs converged with zero sampled penetration.
+Reflected controls agreed on both grids; the controls were sensitive to
+refinement, while both sleeve signs agreed across grids at the stated
+tolerances.
+
+The bag gaps fell to `5.69–5.87 mm` at the original budget. At 180
+corrections the coarse positive bag still had a `2.59 mm` gap and peak
+residuals of about `252 N` and `251 N mm`. A diagnostic straight ramp
+from the initial stitch gaps to closure exhausted 65 corrections at
+its initial stage and was not adopted. The remaining work is a
+contact-feasible convergence path for the three-piece bag, not a change
+to the acceptance tolerances or a larger default budget. All flat
+snapshots matched in the full run.
+
 **FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
 keeps the validated U3 order, binds on each rest mesh, and samples the actual
 finite-element surface. Overlap uses the selected face and half-thickness

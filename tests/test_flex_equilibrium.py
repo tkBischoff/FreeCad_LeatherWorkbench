@@ -2,7 +2,9 @@ import math
 import unittest
 from dataclasses import replace
 
-from freecad.leatherworking.core.flex_equilibrium import ShellPanel, solve_shell_equilibrium
+from freecad.leatherworking.core.flex_equilibrium import (
+    ShellPanel, _layout, _PanelSystem, _shell_fields, solve_shell_equilibrium,
+)
 from freecad.leatherworking.core.flex_material import EstimatedMaterial
 from freecad.leatherworking.core.flex_mesh import MeshedPanel, RestMesh
 from freecad.leatherworking.core.patterns import PatternInstance
@@ -48,6 +50,26 @@ class RealShellEquilibriumTests(unittest.TestCase):
     def assertVectorNear(self, actual, expected, tolerance):
         for value, reference in zip(actual, expected, strict=True):
             self.assertAlmostEqual(value, reference, delta=tolerance)
+
+    def test_seed_director_follows_sloped_surface_without_changing_seed(self):
+        import ngsolve as ng
+        from netgen import meshing
+
+        def height(x, y):
+            return 0.25 * x - 0.5 * y
+
+        shell = _shell("sloped", seed_z_mm=tuple(height(x, y) for x, y in _MESH.vertices))
+        system = _PanelSystem(ng, meshing, shell, _layout(shell, False, False), (0, 0, 0), ng.Parameter(0))
+        u, parameters = system.solution.components
+        _, strain, _, shear = _shell_fields(ng, u, parameters)
+        p = system.mesh(3, 1)
+        self.assertVectorNear(u(p), (0, 0, height(3, 1)), 1e-12)
+        self.assertAlmostEqual(ng.Integrate(shear * shear, system.mesh) ** 0.5, 0, delta=1e-12)
+        self.assertAlmostEqual(strain(p)[3], 0.125, delta=1e-12)
+        q, r = parameters(p)
+        norm = 1 + q*q + r*r
+        self.assertVectorNear(tuple(x / norm for x in (2*q, 2*r, 2-norm)),
+                              tuple(x / math.sqrt(1.3125) for x in (-0.25, 0.5, 1)), 1e-12)
 
     def test_two_free_instances_have_no_reactions_and_seed_is_not_a_load(self):
         pose = RigidTransform(Frame((20, -3, 4), (0, 1, 0), (1, 0, 0)))
