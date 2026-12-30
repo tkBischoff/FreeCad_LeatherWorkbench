@@ -4,6 +4,8 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 ## Implemented local tasks: L1-L13
 
+Looking for pending work? Go to the [interface logic tasks](#interface-logic-tasks-no-freecad-required) for work that can be implemented and accepted without FreeCAD, or the [FreeCAD integration tasks](#freecad-integration-tasks) for the host machine.
+
 L1-L39 are implemented locally. The current 109-test local suite includes regressions for stale tile plans, closed-row return punches, empty export rollback, inclusive decimal pitch limits and assembly tree roundoff. Individual oracle entries record the original acceptance checks. FreeCAD and printer acceptance are still open.
 
 | ID | Depends on | Test environment | Deliverable and acceptance |
@@ -482,9 +484,45 @@ All acceptance examples below are **Local** and use the tolerances above unless 
 
 **Stop at the host boundary.** These tasks can verify decisions made from known geometry or supplied measurements. They cannot establish that a sketch recomputes correctly, that a glue overlap accounts for a real cutout, that a PDF is vector and to scale, or that a taped pattern fits in leather. Keep those gates below rather than building local substitutes for them.
 
+## Interface logic tasks (no FreeCAD required)
+
+**All U tasks are pending.** These are the missing decisions behind the [planned commands and panels](./INTERFACE-PLAN.md), not another implementation of L1-L39. U1 is the recommended starting point; U2, U4, U5 and U6 are also ready. None depends on H0. For each task, record its oracle before coding, implement only that ID, run the README unittest command and commit the tested contract. Compare IDs, counts and ordering exactly; use `1e-9` mm for the numerical examples unless a different tolerance is specified.
+
+| ID / implement without FreeCAD? | Depends on | Input -> output for the future panel | Local acceptance example |
+|---|---|---|---|
+| U1: Remember travel on a wrapped seam span **Yes** | L27, L28, L39 | Extend saved row spans with explicit loop travel. Revalidate against the current instance, definition and row; pair by distance traveled along the chosen route. Keep ordinary open spans and reversal of Side B working. Supply ordered punch identities for inspection without regenerating holes. | On a 40 mm loop at 5 mm pitch, save endpoints 35 and 10 mm. Positive travel yields `(35,0,5,10)` over 15 mm and pairs with a 15 mm open row at 5 mm pitch; negative travel yields `(35,30,25,20,15,10)` over 25 mm and must reject that same partner. Remove a saved endpoint: report it, do not choose the other route. |
+| U2: Reference an explicit seam path **Yes** | L1, L3, L6, L16 | Accept a named piece-local path independent of cut edges and punch rows. Resolve a directed interval by instance, definition and path ID; use existing shared-count pairing with explicit endpoints. Return correspondence for preview, not new manufacturing marks. | Two named 12 mm line spans, count 4 including endpoints: source travel is `0,4,8,12` mm. With Side B reversed, its positions are `12,8,4,0` mm. Removing its named path must identify the broken reference even if an identical cut edge remains. Neither piece acquires printable punches. |
+| U3: Pair Seam panel result **Yes** | U1, U2, L23 | Given two labeled picks, join type, endpoint policy, reversal and tolerance, return a validated seam proposal and ordered preview (side identities, lengths, count, first/last pairs), or identify the offending side/reference or incompatible pair. Reuse row/path pairing and registration checks. Do not place instances or change rows. | Place `pocket-1` and `pocket-2` in the supplied instance list with the same definition. Pick `pocket-2` on Side B. Verify its ID survives preview and acceptance; deleting it identifies Side B, not `pocket-1`. Reversing B swaps its first/last partners without changing A. |
+| U4: Export selection and sheet summary **Yes** | L5, L12, L15, L25, L26 | Given ordered definition IDs, current flat definitions and page settings, prepare one `PrintPlan` and its sheet list: calibration page, page/tile IDs, face, handedness and cut quantity. Use the same plan for `map_pattern_tiles`; no Qt, destination dialog, file write or assembly pose input. | Select B then A, both named Pocket, each fitting one A4 sheet. Expect three pages: calibration, `P1-R1-C1` for B, `P2-R1-C1` for A. A with quantity 2 still says Cut 2. Reject a missing selection or stale definition rather than displaying an export-ready result. |
+| U5: Preview edits to pattern marks **Yes** | L6, L14, L18, L21, L22 | Given an existing `PatternPiece`, an add/edit intent and a typed stitch row, straight fold, alignment mark or glue zone, produce a candidate definition. An edit targets the named mark, not its list position. The panel can discard the candidate or commit it; reuse model validation and never calculate CAD offsets or booleans here. | Edit a 12 mm straight row from pitch 4 to 3 mm: candidate punches are `0,3,6,9,12`; discarding it leaves `0,4,8,12`. Preserve sibling marks and cut outline. Adding a mark with an occupied ID or editing a deleted ID fails instead of replacing a sibling. |
+| U6: Bind a glue joint to the picked instances **Yes** | L6, L16, L30, L31 | Given two instance/definition references and a `GlueJoint`, resolve exactly those definitions before resolving faces and zones. Return instance identities and the resolved mate for placement/inspection. Reuse existing resolution rules; no overlap computation here. | Choose lining instance B of two identical linings and a whole-face target. The result identifies B and no target zone. Removing B, rebinding B to a different definition, or deleting an explicitly selected zone produces a joint-specific error, never a fallback to lining A or the whole face. |
+
+**Handoff between machines:** Put typed inputs/results and decisions in [core](../freecad/leatherworking/core/) with ordinary Python tests. At completion, record the callable, a passing example/test and the remaining H check under the task. On the host, translate document selections/properties into those inputs; use results for both temporary preview and acceptance, revalidating if the source changed. The host owns translated labels, real geometry picks, topology, transactions, recompute, persistence and rendering. Do not make a fake FreeCAD document, generic UI framework or second PDF renderer to finish a local task.
+
+### What the FreeCAD implementer should plug in
+
+**All rows below: implement on the FreeCAD machine (No for offline implementation in this split).** Each H ID remains a separate task with its original acceptance checks below. The U IDs in this table are additional prerequisites for the corresponding host action; the L IDs are reusable logic, not new work.
+
+| Host task | Ready-made logic -> actual interface work |
+|---|---|
+| H0: Loader | Existing scaffold -> run the smoke test and record host capabilities. No U prerequisite. |
+| H1: Create Pattern | L6 metadata and pattern model -> select and validate a real planar source, link it in the tree, edit properties, undo and reopen. No new local wrapper needed. |
+| H2: Add/edit manufacturing marks | U5 + existing stitch sampling -> obtain a path or kernel inset, show the candidate, commit on OK, discard on Cancel; distinguish cut holes from dots in the viewport. |
+| H4: Add/anchor instance, Show Flat Pattern | L6/L7/L10/L20 definitions and placements -> link the instance, edit its pose and navigate back to its definition. Neither flipping it nor selecting it changes cut handedness or quantity. |
+| H3: Pair Seam | **H4 and U3** -> collect two instance-specific picks, draw direction arrows and numbered pairs, persist the accepted proposal and revalidate after reopen. Never substitute an `EdgeN` for a lost named path. |
+| H5: Preview assembly / Inspect Seam | L8/L11/L19/L32/L33 -> apply anchored placements, select a reported conflict or gap run and highlight the named join/punches. Curved spans are inspection-only. |
+| H6: Adjust Fold | L9/L24 -> split real faces, assign marks to regions and draw the returned poses; the angle editor belongs to the instance, not the flat fold line. |
+| H7: Add/edit glue zone | U5 + L6 -> validate the picked planar region and face, commit the candidate, show face identity when editing. |
+| H8: Glue Joint / Inspect Coverage | U6 + L10/L20/L31 -> pick reference frames, apply the resolved placement, measure actual overlap excluding cutouts, display uncovered area or *not evaluated*. |
+| H9: Render vector pages | L5/L12 -> render the supplied page instructions with the shipped Qt writer; verify vector scale and tile clipping. No U prerequisite or dependency on an assembly. |
+| H11: Export Pattern PDF | U4 + H9 + L29 -> bind selection and options, show the sheet list, choose a destination and publish only a successful write. Verify Cancel and save failure. |
+| H10: Glue print option | L17 + H7/H11 -> pass the visibility choice to tile mapping and hatch below punches; verify monochrome output with and without glue. |
+
+Add menu/toolbar/context entries with the H task that delivers each working command, not in a separate placeholder-registration task. Run V1/V2 on the target host and V3 with an actual print; no U task closes any of those gates.
+
 ## FreeCAD integration tasks
 
-Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
+Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it. For interface work, combine the prerequisites below with the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in): H2 and H7 consume U5; H3 consumes H4 and U3; H8 consumes U6; H11 consumes U4.
 
 | ID | Depends on | Test environment | Deliverable and acceptance |
 |---|---|---|---|
@@ -511,4 +549,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Next in the backlog:** L1–L39 are complete locally. Run H0 on the target FreeCAD build before closing any host acceptance gate. V3 remains a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Next by machine:** Start U1 here (or U4 for the independent flat-print slice). L1-L39 are complete locally. On the FreeCAD machine start H0; do not wait for all U tasks to finish. V3 remains a separate physical acceptance check, not a local unit test or a proxy for H9.

@@ -16,7 +16,7 @@ These choices follow source review, not a hands-on trial: [Sketcher](https://git
 
 ## Implementation order and call boundaries
 
-Use the existing [task IDs and prerequisites](./TASKS.md#freecad-integration-tasks). Implement and commit one ID at a time. Before changing code or tests for each ID, record its oracle against the [acceptance cases](./REQUIREMENTS.md#suggested-acceptance-cases). The sequence below deliberately schedules H4 before the H3 interface: a seam picker needs real instance identities even though the underlying row-pairing logic can work without a GUI.
+Start with the [offline interface logic tasks and host handoff](./TASKS.md#interface-logic-tasks-no-freecad-required); use the [FreeCAD tasks](./TASKS.md#freecad-integration-tasks) for the actual widgets and document integration on the other machine. Implement and commit one ID at a time. Before changing code or tests for each ID, record its oracle against the [acceptance cases](./REQUIREMENTS.md#suggested-acceptance-cases). The sequence below deliberately schedules H4 before the H3 interface: a seam picker needs real instance identities even though the underlying row-pairing logic can work without a GUI.
 
 | Task | First usable interface and what it calls |
 |---|---|
