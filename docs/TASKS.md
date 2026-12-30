@@ -157,6 +157,12 @@ These are **Local** checks in millimetres. Select Pocket B then Pocket A, both w
 
 This is **Local**. Plan a triangular Pocket with corners `(0,0)`, `(20,0)`, `(0,10)` and a cross at `(2,7)`, for grain/flesh and mirrored/unmirrored independently. Every A4 label identifies its face (`Face: grain` or `Face: flesh`); only the mirrored variants include `Pocket (mirrored)`. The pattern-to-page translation is `(16,263)`, so the cross appears at `(18,270)` and recovers to `(2,7)` in all four cases, and the mapped triangle and cross are identical within `1e-9` mm. Manually entered layout-only records without a known face must not claim one.
 
+### L27 test oracle: select authored punch sub-spans
+
+**Status: complete locally.** [The shared endpoint and print check](../tests/test_patterns.py) passed in the 87-test local suite. H3 remains open.
+
+This is **Local**. Use a horizontal 12 mm row `edge` with ordered distances `(0,2,5,9,12)` mm. Selecting `2` to `9` returns `(2,5,9)` with original one-based punch numbers `(2,3,4)`; selecting `12` to `9` returns `(12,9)` with numbers `(5,4)`. Both references to the 9 mm punch retain row ID `edge` and punch number 4, with source position `(9,0)`. Printing the unchanged piece still yields five punches. Reject a selected endpoint of 8 mm and a zero-length selection rather than snapping or adding a mark. Wrap selection on loops remains L39.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

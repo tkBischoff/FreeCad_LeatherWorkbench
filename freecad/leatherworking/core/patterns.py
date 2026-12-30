@@ -120,6 +120,33 @@ class StitchRow:
         return -travel if travel < 0 else self.path.length - travel
 
 
+@dataclass(frozen=True)
+class RowPunch:
+    row_id: str
+    number: int
+    distance: float
+    point: Point
+
+
+def select_row_punches(row: StitchRow, *, start: float, end: float) -> tuple[RowPunch, ...]:
+    """Select existing punches by their exact authored distances, in requested order."""
+    if row.loop_datum is not None:
+        raise ValueError(f"{row.mark_id}: loop spans require explicit travel direction")
+    if start == end:
+        raise ValueError(f"{row.mark_id}: span endpoints must be distinct punches")
+
+    low, high = sorted((start, end))
+    selected = tuple(
+        RowPunch(row.mark_id, number, distance, row.path.point_at_distance(distance))
+        for number, distance in enumerate(row.distances(), start=1)
+        if low <= distance <= high
+    )
+    for endpoint, punch in ((low, selected[:1]), (high, selected[-1:])):
+        if not punch or punch[0].distance != endpoint:
+            raise ValueError(f"{row.mark_id}: {endpoint:g} mm is not an existing punch")
+    return selected if start < end else selected[::-1]
+
+
 def pair_stitch_rows(
     first: StitchRow, second: StitchRow, *, reverse_second: bool, tolerance: float,
 ) -> tuple[tuple[Point, Point], ...]:

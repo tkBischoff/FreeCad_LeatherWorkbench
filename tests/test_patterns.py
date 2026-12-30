@@ -4,7 +4,8 @@ import unittest
 
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
-    FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
+    FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow,
+    pair_stitch_rows, select_row_punches,
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
@@ -153,6 +154,29 @@ class PatternTests(unittest.TestCase):
         loop = replace(open_policy, loop_datum=0)
         with self.assertRaisesRegex(ValueError, "whole-row seam pairing"):
             pair_stitch_rows(open_policy, loop, reverse_second=False, tolerance=0)
+
+    def test_selecting_adjacent_punch_spans_preserves_row_punch_identity(self):
+        row = StitchRow(
+            "edge", Path((Line((0, 0), (12, 0)),)), explicit_distances=(0, 2, 5, 9, 12)
+        )
+        first = select_row_punches(row, start=2, end=9)
+        second = select_row_punches(row, start=12, end=9)
+        for punches, distances, numbers in ((first, (2, 5, 9), (2, 3, 4)), (second, (12, 9), (5, 4))):
+            self.assertEqual(tuple(punch.distance for punch in punches), distances)
+            self.assertEqual(tuple(punch.number for punch in punches), numbers)
+        self.assertEqual(first[-1], second[-1])
+        self.assertEqual((first[-1].row_id, first[-1].point), ("edge", (9, 0)))
+
+        piece = PatternPiece(
+            PatternMetadata("piece", "Piece", "grain", 1), rectangle(0, 0, 12, 6), stitch_rows=(row,)
+        )
+        (page,) = build_print_plan((PrintPiece.from_pattern(piece),), PaperSize.A4).tiles
+        (mapped,) = map_tile_geometry(piece, page.tile).stitch_rows
+        self.assertEqual(mapped.punches, ((16, 267), (18, 267), (21, 267), (25, 267), (28, 267)))
+        with self.assertRaisesRegex(ValueError, "edge.*8 mm.*not an existing punch"):
+            select_row_punches(row, start=12, end=8)
+        with self.assertRaisesRegex(ValueError, "edge.*distinct punches"):
+            select_row_punches(row, start=9, end=9)
 
 
 class SeamReferenceTests(unittest.TestCase):
