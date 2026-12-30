@@ -532,6 +532,14 @@ These are the decisions behind the [planned commands and panels](./INTERFACE-PLA
 
 **U4 implemented locally:** `plan_pattern_export` resolves the selected IDs and returns a `PrintPlan` whose `sheets` list is calibration-first. Pass that plan and current definitions to `map_pattern_tiles`; rebuild the plan if mapping rejects a stale snapshot. `test_selected_definition_order_drives_summary_and_mapping` passed in the 114-test local suite.
 
+### U5 test oracle
+
+- **Local:** Put a sibling before the named 12 mm stitch row. Preview an edit from 4 mm to 3 mm pitch: candidate punches at 0, 3, 6, 9, 12 mm; the original still has 0, 4, 8, 12 mm. Verify within `1e-9` mm and verify the same outline, sibling and mark ordering.
+- **Local:** Add a fold, alignment mark and glue zone and edit each by its own ID. Verify only the intended mark changes. A cross-type duplicate ID, deleted edit ID, or edit that names a different kind of mark must report an error.
+- **FreeCAD, open:** H2/H7 must validate host geometry and apply the candidate on OK only; Cancel must leave the document untouched.
+
+**U5 implemented locally:** `preview_pattern_mark` returns a candidate flat definition for add/edit without mutating the original. Edits keep the existing mark kind and ID; the stitch-row and other mark preview tests passed in the 116-test local suite.
+
 ### What the FreeCAD implementer should plug in
 
 **All rows below: implement on the FreeCAD machine (No for offline implementation in this split).** Each H ID remains a separate task with its original acceptance checks below. The U IDs in this table are additional prerequisites for the corresponding host action; the L IDs are reusable logic, not new work.

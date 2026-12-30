@@ -1,7 +1,7 @@
 """Flat pattern data in piece-local XY, independent of host documents."""
 
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
 from typing import Literal
 
@@ -283,6 +283,37 @@ class PatternPiece:
             if seam_path.path_id in path_ids:
                 raise ValueError(f"{self.metadata.piece_id}: duplicate seam path ID {seam_path.path_id!r}")
             path_ids.add(seam_path.path_id)
+
+
+def preview_pattern_mark(
+    piece: PatternPiece,
+    intent: Literal["add", "edit"],
+    mark: StitchRow | FoldLine | AlignmentMark | GlueZone,
+) -> PatternPiece:
+    """Return a candidate definition; an edit retains the supplied mark's ID and kind."""
+    if not isinstance(mark, (StitchRow, FoldLine, AlignmentMark, GlueZone)):
+        raise ValueError(f"{piece.metadata.piece_id}: unsupported pattern mark")
+    context = f"{piece.metadata.piece_id}: mark {mark.mark_id!r}"
+    if intent not in ("add", "edit"):
+        raise ValueError(f"{context}: choose add or edit")
+
+    def update[T: (StitchRow, FoldLine, AlignmentMark, GlueZone)](
+        marks: tuple[T, ...], candidate: T,
+    ) -> tuple[T, ...]:
+        if intent == "add":
+            return (*marks, candidate)
+        for index, current in enumerate(marks):
+            if current.mark_id == candidate.mark_id:
+                return (*marks[:index], candidate, *marks[index + 1:])
+        raise ValueError(f"{context}: no existing {type(candidate).__name__} with this ID")
+
+    if isinstance(mark, StitchRow):
+        return replace(piece, stitch_rows=update(piece.stitch_rows, mark))
+    if isinstance(mark, FoldLine):
+        return replace(piece, folds=update(piece.folds, mark))
+    if isinstance(mark, AlignmentMark):
+        return replace(piece, alignment_marks=update(piece.alignment_marks, mark))
+    return replace(piece, glue_zones=update(piece.glue_zones, mark))
 
 
 @dataclass(frozen=True)

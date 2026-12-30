@@ -6,7 +6,7 @@ from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_join
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
     AlignmentMark, FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, SeamPath, StitchRow,
-    pair_stitch_rows, select_loop_punches, select_row_punches,
+    pair_stitch_rows, preview_pattern_mark, select_loop_punches, select_row_punches,
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
@@ -23,6 +23,48 @@ def rectangle(x, y, width, height):
 
 
 class PatternTests(unittest.TestCase):
+    def test_row_edit_previews_punches_without_touching_original_or_sibling(self):
+        outline = rectangle(0, 0, 12, 6)
+        path = Path((Line((0, 1), (12, 1)),))
+        sibling = StitchRow("sibling", path, pitch=6)
+        row = StitchRow("edge", path, pitch=4)
+        original = PatternPiece(
+            PatternMetadata("pocket", "Pocket", "grain", 1), outline, stitch_rows=(sibling, row),
+        )
+        candidate = preview_pattern_mark(original, "edit", replace(row, pitch=3))
+        self.assertIs(candidate.outline, outline)
+        self.assertIs(candidate.stitch_rows[0], sibling)
+        self.assertEqual(candidate.stitch_rows[1].mark_id, "edge")
+        for piece, distances in ((candidate, (0, 3, 6, 9, 12)), (original, (0, 4, 8, 12))):
+            for actual, expected in zip(piece.stitch_rows[1].distances(), distances, strict=True):
+                self.assertAlmostEqual(actual, expected, delta=1e-9)
+
+    def test_mark_preview_routes_added_and_edited_marks_by_kind_and_id(self):
+        outline = rectangle(0, 0, 12, 6)
+        piece = PatternPiece(PatternMetadata("pocket", "Pocket", "grain", 1), outline)
+        fold = FoldLine("fold", Line((0, 3), (12, 3)))
+        cross = AlignmentMark("cross", (3, 3))
+        glue = GlueZone("glue", rectangle(1, 1, 4, 3), "grain")
+        for mark in (fold, cross, glue):
+            piece = preview_pattern_mark(piece, "add", mark)
+        edited_fold = replace(fold, line=Line((0, 4), (12, 4)))
+        edited_cross = replace(cross, center=(4, 3))
+        edited_glue = replace(glue, face="flesh")
+        candidate = piece
+        for edit in (edited_fold, edited_cross, edited_glue):
+            candidate = preview_pattern_mark(candidate, "edit", edit)
+        self.assertEqual((piece.folds, piece.alignment_marks, piece.glue_zones), ((fold,), (cross,), (glue,)))
+        self.assertEqual(
+            (candidate.folds, candidate.alignment_marks, candidate.glue_zones),
+            ((edited_fold,), (edited_cross,), (edited_glue,)),
+        )
+        with self.assertRaisesRegex(ValueError, "pocket.*duplicate mark_id 'fold'"):
+            preview_pattern_mark(piece, "add", replace(cross, mark_id="fold"))
+        with self.assertRaisesRegex(ValueError, "pocket.*'fold'.*no existing AlignmentMark"):
+            preview_pattern_mark(piece, "edit", replace(cross, mark_id="fold"))
+        with self.assertRaisesRegex(ValueError, "pocket.*'glue'.*no existing GlueZone"):
+            preview_pattern_mark(replace(piece, glue_zones=()), "edit", edited_glue)
+
     def test_piece_keeps_manufacturing_data_separate_from_instances(self):
         outline = rectangle(0, 0, 8, 6)
         cutout = rectangle(2, 2, 2, 1)
