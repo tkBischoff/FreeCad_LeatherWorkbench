@@ -211,6 +211,12 @@ These are **Local** checks, with `1e-9` mm coordinate tolerance. Use a flat `8×
 
 These are **Local**. Two 24 mm spans allow gaps of `24/6`, `24/7`, `24/8` mm in the inclusive 3–4 mm interval, so the only counts are 7, 8 and 9. The 3.6–3.8 mm interval gives no count. With 24 and 25 mm spans and a 1 mm length tolerance, both sides meet 3–4 mm only at counts 8 and 9; verify each actual pitch within `1e-9` mm and verify that the same spans reject at 0.5 mm tolerance. Recommending counts never changes either source span or any marks.
 
+### L36 test oracle: plan straight pricking-iron placements
+
+**Status: complete locally.** [The iron layout and incompatibility checks](../tests/test_bench.py) passed in the 99-test local suite. Physical use was not verified.
+
+These are **Local**. An 11-hole, 4 mm pitch row on a 40 mm straight line and a four-tooth, 4 mm iron give full placements `1–4`, `4–7`, `7–10`, with hole 11 left for a separate punch. Verify that punch centres are unchanged and counts/indices are exact. A three-hole row cannot take a full four-tooth placement; all three holes are left. Reject 3 mm iron pitch, uneven spacing, a bent/curved path, and invalid tooth counts. Compare dimensions within `1e-9` mm.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
