@@ -11,13 +11,13 @@ class InstallationStatusCommand:
         }
 
     def Activated(self):
-        App.Console.PrintMessage(
-            App.Qt.translate(
-                "Leatherworking",
-                "Leatherworking workbench loaded. Pattern creation is available; other tools remain in development.",
-            )
-            + "\n"
+        message = App.Qt.translate(
+            "Leatherworking",
+            "Leatherworking workbench loaded. Pattern creation is available; other tools remain in development.",
         )
+        if App.ActiveDocument is None:
+            message += " Open or create a document, then select a sketch or planar geometry."
+        App.Console.PrintMessage(message + "\n")
 
 
 class CreatePatternCommand:
@@ -32,27 +32,19 @@ class CreatePatternCommand:
     def IsActive(self):
         import FreeCADGui as Gui
 
-        return App.ActiveDocument is not None and len(Gui.Selection.getSelectionEx()) == 1
+        return _selected_pattern_source(Gui) is not None
 
     def Activated(self):
         import FreeCADGui as Gui
 
-        doc = App.ActiveDocument
-        selection = Gui.Selection.getSelectionEx()
-        if doc is None:
-            App.Console.PrintError("Create Pattern requires an open document.\n")
-            return
-        if len(selection) != 1:
-            App.Console.PrintError("Select one sketch or planar geometry object.\n")
+        selected_source = _selected_pattern_source(Gui)
+        if selected_source is None:
+            App.Console.PrintError(
+                "Select one sketch or planar geometry in the active document.\n"
+            )
             return
 
-        selected = selection[0]
-        source = selected.Object
-        subnames = tuple(selected.SubElementNames)
-        if len(subnames) > 1:
-            App.Console.PrintError("Select one sketch, planar object, or planar face.\n")
-            return
-        subname = subnames[0] if subnames else None
+        doc, source, subname = selected_source
         try:
             from .pattern_feature import create_pattern_definition
 
@@ -63,3 +55,38 @@ class CreatePatternCommand:
 
         Gui.Selection.clearSelection()
         Gui.Selection.addSelection(piece)
+
+
+def _selected_pattern_source(gui):
+    """Return the one current-document source accepted by Create Pattern."""
+    doc = App.ActiveDocument
+    if doc is None:
+        return None
+    try:
+        selection = gui.Selection.getSelectionEx()
+        if len(selection) != 1:
+            return None
+        selected = selection[0]
+        source = selected.Object
+        source_doc = getattr(source, "Document", None)
+        source_doc_name = getattr(source_doc, "Name", None)
+        active_doc_name = getattr(doc, "Name", None)
+        if source_doc is None or (
+            source_doc is not doc
+            and (not source_doc_name or source_doc_name != active_doc_name)
+        ):
+            return None
+        subnames = tuple(selected.SubElementNames)
+        if len(subnames) > 1:
+            return None
+        subname = subnames[0] if subnames else None
+        type_id = getattr(source, "TypeId", "")
+        if type_id == "Sketcher::SketchObject":
+            return (doc, source, None) if subname is None else None
+        if not hasattr(source, "Shape"):
+            return None
+        if subname is not None and not subname.startswith("Face"):
+            return None
+        return doc, source, subname
+    except Exception:
+        return None

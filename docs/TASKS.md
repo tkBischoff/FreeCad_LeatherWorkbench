@@ -641,7 +641,7 @@ Add menu/toolbar/context entries with the H task that delivers each working comm
 
 ## FreeCAD integration tasks
 
-**Implementation environment: FreeCAD required for every H task; none can be completed offline. H0 and H1 are complete; H2-H14 remain pending.** Continue with H2 or another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
+**Implementation environment: FreeCAD required for every H task; none can be completed offline. H0, H1 and H12 are complete; H2-H11, H13 and H14 remain pending.** Continue with H2 or another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
 
 | ID | Depends on | Test environment | Deliverable and acceptance |
 |---|---|---|---|
@@ -667,6 +667,41 @@ Implement these on the target machine with the real selection manager, Tasks pan
 | H12: Guide the first pattern selection | H1 | No | Connect the idle Tasks panel and **Create Pattern** availability to the active document and selection. With no document, Installation status still works. In an empty document, show how to create a sketch or select planar geometry. Select a supported source: the existing command opens with that source. Switching documents must not carry the selection or enable an action on the old document. |
 | H13: Edit from the model tree | H1, H2 | No | Wire **Edit Source Sketch** on sketch-backed definitions and double-click on a stitch-row child to the existing Sketcher and row editors respectively. Create two pieces with identically labeled rows. Double-click the second row, change its pitch, accept, then undo once: only that row changes and is restored. Edit the linked sketch and recompute without creating a second sketch; do not offer the sketch action for a non-sketch source. |
 | H14: Release transient seam picks and highlights | H3 | No | Bind the Pair Seam panel's selection callbacks and temporary direction/pair graphics to the editing document and panel lifetime. Pick both sides, cancel, then reopen: no ghost arrows, carried picks or saved seam. Close the editing document with a preview active, open another document and select a row: no stale callback, error or cross-document edit. Accept a valid pair once: one seam and one undo step, with no preview objects after undo. |
+
+### H12 test oracle: first pattern selection guidance
+
+**Setup:** Start FreeCAD with the Leatherworking workbench active. Check one
+run with no open document, then open a blank document and select nothing. In
+that document create/select a supported planar source, and finally switch to
+a second document while a source is selected in the first.
+
+**Expected results and checks:**
+
+| State | Expected result and verification |
+|---|---|
+| No active document | **Installation status** remains enabled and reports that the workbench loaded, with instructions to open/create a document and select a source. **Create Pattern** is disabled. Do not open the document-bound task dialog until a document exists. |
+| Blank active document, no selection | **Create Pattern** is disabled. The Tasks panel explains how to create a sketch in Sketcher or select existing planar geometry. |
+| Exactly one supported planar source selected | **Create Pattern** is enabled. Activating it passes that source (and a selected planar face, if applicable) to the existing pattern command in the active document. |
+| Switch active documents | Guidance and command availability follow the new active document and its current selection; no source from the previous document is passed or leaves the action enabled. |
+
+Check command enablement and active-source forwarding in local wiring tests;
+check the native Tasks panel and document-switch behavior in real FreeCAD.
+
+**Status: complete on FreeCAD 26.3.** Added a first-use panel that explains
+the empty-document state, observes selection and document activation changes,
+and enables its button only for a current-document source. The panel waits for
+an active document because FreeCAD's task control raises
+`cannot attach to nullptr document` when opened with no document. **Installation
+status** supplies the no-document instruction. The command revalidates the
+selected source before creating a pattern.
+
+Host checks passed: with no document, Installation status remained available,
+gave the next-step instruction and Create Pattern was disabled; with a blank
+document, the Tasks panel gave Sketcher/planar-geometry guidance and Create
+Pattern stayed disabled; selecting a source enabled the command and created
+its pattern; switching to a new blank document updated the guidance and
+disabled Create Pattern. Local verification passed with 142 tests and 10
+optional skips.
 
 On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For the flat-print workflow, continue from H1 to H2, H9 and H11; U5 and U4 are already available. Record the FreeCAD build and observed results before marking any H task complete; printer measurements belong to V3 instead.
 

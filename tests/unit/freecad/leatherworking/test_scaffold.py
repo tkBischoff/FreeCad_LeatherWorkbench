@@ -46,7 +46,7 @@ class ScaffoldTests(unittest.TestCase):
         selected = []
         chosen = []
         created = object()
-        source = object()
+        source = SimpleNamespace(Document=None, TypeId="Part::Feature", Shape=object())
         pattern_module = ModuleType("freecad.leatherworking.pattern_feature")
         factory_calls = []
 
@@ -95,6 +95,7 @@ class ScaffoldTests(unittest.TestCase):
             self.assertFalse(create_command.IsActive())
             app.ActiveDocument = object()
             self.assertFalse(create_command.IsActive())
+            source.Document = app.ActiveDocument
             selected.append(SimpleNamespace(Object=source, SubElementNames=[]))
             self.assertTrue(create_command.IsActive())
             create_command.Activated()
@@ -103,6 +104,12 @@ class ScaffoldTests(unittest.TestCase):
             selected.append(SimpleNamespace(Object=source, SubElementNames=["Face2"]))
             create_command.Activated()
             self.assertEqual(factory_calls[-1], (app.ActiveDocument, source, "Face2"))
+
+            app.ActiveDocument = object()
+            self.assertFalse(create_command.IsActive())
+            calls_before_stale_activation = len(factory_calls)
+            create_command.Activated()
+            self.assertEqual(len(factory_calls), calls_before_stale_activation)
 
             command = commands[command_id]
             self.assertEqual(command.GetResources()["MenuText"], "Installation status")

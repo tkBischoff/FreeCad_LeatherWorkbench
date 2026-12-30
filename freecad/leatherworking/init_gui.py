@@ -18,5 +18,11 @@ class LeatherworkingWorkbench(Gui.Workbench):
         Gui.addCommand(create_pattern, CreatePatternCommand())
         self.appendMenu(self.MenuText, [create_pattern, command])
 
+    def Activated(self):
+        if getattr(self, "_first_use_controller", None) is None:
+            from .first_use import FirstUseGuideController
+
+            self._first_use_controller = FirstUseGuideController()
+
 
 Gui.addWorkbench(LeatherworkingWorkbench())
