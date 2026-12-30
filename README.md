@@ -1,6 +1,6 @@
 # Leatherworking workbench for FreeCAD
 
-This is a development scaffold, not yet a pattern editor. The first target is FreeCAD 26.3 on Windows. The layout and entry points follow the [FreeCAD Addon Academy](https://www.freecad.org/dev/academy/topics/layout/) and the [26.3 GUI loader](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/Gui/FreeCADGuiInit.py). It has not been loaded in FreeCAD yet.
+The Python core is implemented and tested locally; the FreeCAD add-on is still a development scaffold, not yet a pattern editor. The first target is FreeCAD 26.3 on Windows. The layout and entry points follow the [FreeCAD Addon Academy](https://www.freecad.org/dev/academy/topics/layout/) and the [26.3 GUI loader](https://github.com/FreeCAD/FreeCAD/blob/26.3/src/Gui/FreeCADGuiInit.py). The [real FreeCAD loader smoke test](./docs/TASKS.md#h0-test-oracle-real-freecad-loader-smoke-test) remains open.
 
 ## Develop without FreeCAD
 
