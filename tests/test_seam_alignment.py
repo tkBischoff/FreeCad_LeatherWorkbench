@@ -9,6 +9,7 @@ from freecad.leatherworking.core.seam_alignment import (
     check_seam_orientation,
     inspect_punch_pairs,
     seam_endpoint_gaps,
+    summarize_punch_gaps,
 )
 from freecad.leatherworking.core.transforms import Frame, RigidTransform
 
@@ -132,3 +133,16 @@ class SeamAlignmentTests(unittest.TestCase):
             with self.subTest(center=center, tolerance=tolerance):
                 with self.assertRaisesRegex(ValueError, f"join.*front-datum.*{message}"):
                     check_seam_orientation("join", pairs, registration=marks, tolerance=tolerance)
+
+    def test_punch_gap_runs_keep_original_indices_and_worst_gap(self):
+        pose = RigidTransform(Frame((0, 0, 0), (1, 0, 0), _NORMAL))
+        pairs = tuple(((0, 0), (0, gap)) for gap in (0, 0.6, 1.2, 0.5, 0.8))
+        checks = inspect_punch_pairs(pairs, pose, pose, tolerance=0.5)
+        runs = summarize_punch_gaps(checks)
+        self.assertEqual([(run.first_pair, run.last_pair, run.worst_pair) for run in runs],
+                         [(2, 3, 3), (5, 5, 5)])
+        self.assertVector(tuple(run.worst_gap for run in runs), (1.2, 0.8))
+        self.assertEqual(summarize_punch_gaps(inspect_punch_pairs(pairs, pose, pose, tolerance=2)), ())
+        tie = (((0, 0), (0, 1)),) * 2
+        (run,) = summarize_punch_gaps(inspect_punch_pairs(tie, pose, pose, tolerance=0.5))
+        self.assertEqual((run.first_pair, run.last_pair, run.worst_pair), (1, 2, 1))

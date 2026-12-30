@@ -193,6 +193,12 @@ These are **Local** checks on supplied areas in mm². For zone area 200 and cove
 
 These are **Local** checks. Accept `AB`, `BC` and branch `BD`; then add `AC` with a 2 mm residual and 1 mm tolerance. The `AC` conflict retains the 2 mm gap and names `AB, BC` in traversal order, not `BD`, and placements equal those computed without `AC`. Traversing the same conflicting closure from C to A reports `BC, AB`. The existing rotation-only closure also reports its accepted path without modifying the angle error.
 
+### L33 test oracle: contiguous seam gap runs
+
+**Status: complete locally.** [The grouped gap checks](../tests/test_seam_alignment.py) passed in the 95-test local suite. H5 remains open.
+
+These are **Local** checks. At 0.5 mm tolerance, inspect paired points offset along Y by `(0,0.6,1.2,0.5,0.8)` mm, with identity poses. Report one-based runs `2–3` (worst: pair 3, 1.2 mm) and `5–5` (worst: pair 5, 0.8 mm); pair 4 at tolerance separates the runs. Compare gaps within `1e-9` mm and indices exactly. At 2 mm tolerance there are no runs. For tied worst gaps, report the first pair with that gap.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 import math
 
 from .paths import Point
@@ -117,6 +118,25 @@ def inspect_punch_pairs(
             raise ValueError(f"Punch pair {index}: gap must be finite")
         checks.append(PunchPairCheck(a, b, gap, gap > tolerance))
     return tuple(checks)
+
+
+@dataclass(frozen=True)
+class PunchGapRun:
+    first_pair: int
+    last_pair: int
+    worst_pair: int
+    worst_gap: float
+
+
+def summarize_punch_gaps(checks: Sequence[PunchPairCheck]) -> tuple[PunchGapRun, ...]:
+    """Report one-based failing runs in original seam order."""
+    runs = []
+    for outside, group in groupby(enumerate(checks, start=1), key=lambda entry: entry[1].outside_tolerance):
+        if outside:
+            failures = list(group)
+            worst_index, worst = max(failures, key=lambda entry: entry[1].gap)
+            runs.append(PunchGapRun(failures[0][0], failures[-1][0], worst_index, worst.gap))
+    return tuple(runs)
 
 
 @dataclass(frozen=True)
