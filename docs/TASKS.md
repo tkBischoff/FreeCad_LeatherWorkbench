@@ -44,6 +44,21 @@ All checks are **Local**. Compare coordinates with an absolute tolerance of 0.00
 | Horizontal 12 mm path, pitch `3`, start inset `5`, end inset `7` | One mark at `(5, 0)`, the only allowed position. |
 | Nonpositive or nonfinite pitch, negative or nonfinite insets, or insets whose sum exceeds path length | Reject with `ValueError` rather than returning an empty or partial row. |
 
+### L3 test oracle
+
+**Status: complete.** The seven L3 cases in [test_seams.py](../tests/test_seams.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L3.
+
+All checks are **Local**. Span endpoints are absolute millimetre distances along their source path and specify first/last stitch positions in that span's direction. Compare XY coordinates within 0.000000001 mm. The supplied seam tolerance is separate and applies to span lengths and paired travel distances.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Horizontal 20 mm paths at `y=0` and `y=5`, both starting at `x=0`; spans `2→8` and `12→6`, four marks | The 6 mm spans give 2 mm gaps. As directed, `x=(2,4,6,8)` pairs with `x=(12,10,8,6)`; explicitly reversing the second span gives `x=(6,8,10,12)` on that side. |
+| Span lengths `6` and `6.125` mm, three marks | A `0.125` mm tolerance accepts the exact boundary and the second side keeps its midpoint `3.0625` and endpoint `6.125`. A `0.0625` mm tolerance rejects the join and the error identifies both lengths. |
+| Two 6 mm spans, four marks, manual distances `(0,1,4,6)` on one and `(6,4,1,0)` on the oppositely directed side | Reversing the second span pairs the original uneven rows at travel distances `(0,1,4,6)`. No marks move and no uniform replacement marks are generated. |
+| A 6 mm span has manual distances `(0,1,4,6)` while its partner uses `(0,2,4,6)` at zero tolerance (manual or generated) | Reject the pair at the second mark; its travel differs by 1 mm. A single manual row `(0,2,4,6)` is compatible with a generated four-mark row. |
+| Wrong manual count, duplicate or out-of-direction marks, nonfinite or out-of-span positions, or an endpoint farther from the requested end than the tolerance | Reject with an error identifying the affected span. |
+| Missing span name, identical span endpoints, nonfinite or out-of-path span endpoints, invalid tolerance, or a stitch count below two or not an integer | Reject with `ValueError`. A valid count of two gives exactly the chosen first and last positions on each span. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.

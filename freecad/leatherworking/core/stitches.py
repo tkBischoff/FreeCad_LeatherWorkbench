@@ -1,6 +1,7 @@
 """Stitch marks sampled by distance along a directed planar path."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from itertools import count
 import math
 
@@ -46,3 +47,101 @@ def _stitch_distances(start: float, limit: float, pitch: float) -> Iterator[floa
             return
         yield distance
         previous = distance
+
+
+@dataclass(frozen=True)
+class SeamSpan:
+    """Named, directed interval given by absolute path distances in mm."""
+
+    name: str
+    path: Path
+    start: float
+    end: float
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("A seam span must have a name")
+        if not (0 <= self.start <= self.path.length and 0 <= self.end <= self.path.length):
+            raise ValueError(f"{self.name}: seam endpoints must lie on the source path")
+        if self.start == self.end:
+            raise ValueError(f"{self.name}: seam endpoints must be distinct")
+
+    @property
+    def length(self) -> float:
+        return abs(self.end - self.start)
+
+
+def pair_seam_stitches(
+    first: SeamSpan,
+    second: SeamSpan,
+    *,
+    stitch_count: int,
+    reverse_second: bool,
+    tolerance: float,
+    first_manual: Sequence[float] | None = None,
+    second_manual: Sequence[float] | None = None,
+) -> tuple[tuple[Point, Point], ...]:
+    """Return pairs of local XY marks without changing either source path.
+
+    Generate evenly spaced marks including both endpoints for a side without
+    manual marks. Supply manual marks as absolute path distances in the span's
+    original direction, even when reversing correspondence. Manual marks are
+    kept only if the count, endpoints, and paired travel from each selected
+    start agree within the absolute tolerance in mm (count must match exactly).
+    """
+    if type(stitch_count) is not int or stitch_count < 2:
+        raise ValueError("Seam stitch count must be an integer of at least two")
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("Seam tolerance must be finite and nonnegative")
+    if abs(first.length - second.length) > tolerance:
+        raise ValueError(
+            f"Seam span lengths differ by more than {tolerance:g} mm: "
+            f"{first.name} ({first.length:g} mm), {second.name} ({second.length:g} mm)"
+        )
+
+    first_positions = _seam_positions(first, stitch_count, tolerance, first_manual)
+    second_positions = _seam_positions(second, stitch_count, tolerance, second_manual)
+    second_start = second.start
+    if reverse_second:
+        second_positions = second_positions[::-1]
+        second_start = second.end
+
+    if first_manual is not None or second_manual is not None:
+        for index, (a, b) in enumerate(zip(first_positions, second_positions), start=1):
+            if abs(abs(a - first.start) - abs(b - second_start)) > tolerance:
+                raise ValueError(
+                    f"{first.name} and {second.name}: stitch {index} "
+                    f"travel distances differ by more than {tolerance:g} mm"
+                )
+
+    return tuple(
+        (first.path.point_at_distance(a), second.path.point_at_distance(b))
+        for a, b in zip(first_positions, second_positions)
+    )
+
+
+def _seam_positions(
+    span: SeamSpan, stitch_count: int, tolerance: float, manual: Sequence[float] | None
+) -> tuple[float, ...]:
+    if manual is None:
+        delta = span.end - span.start
+        positions = (
+            span.start,
+            *(span.start + delta * (index / (stitch_count - 1))
+              for index in range(1, stitch_count - 1)),
+            span.end,
+        )
+    else:
+        positions = tuple(manual)
+        if len(positions) != stitch_count:
+            raise ValueError(f"{span.name}: expected {stitch_count} manual stitch marks")
+        low, high = sorted((span.start, span.end))
+        if any(not low <= position <= high for position in positions):
+            raise ValueError(f"{span.name}: manual stitch marks must lie within the seam span")
+        if abs(positions[0] - span.start) > tolerance or abs(positions[-1] - span.end) > tolerance:
+            raise ValueError(f"{span.name}: manual stitch endpoints do not match the seam span")
+
+    direction = 1 if span.start < span.end else -1
+    if any((b - a) * direction <= 0 for a, b in zip(positions, positions[1:])):
+        raise ValueError(f"{span.name}: stitch marks must be distinct and in span order")
+    return positions
