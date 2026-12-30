@@ -399,6 +399,8 @@ All checks are **Local**. Use 0.000000001 mm and rad as numerical assertion tole
 | Same chain, but the last join A←C also requires a quarter turn about `+X`, with references on that axis | The references coincide, but the relative rotation error is `pi/2`. The later join is reported and C retains its original orientation. |
 | Duplicate or blank instance/join IDs, unknown endpoints or anchor, self joins, empty reference pairs, or negative/nonfinite tolerances | Reject with `ValueError` rather than choosing an ambiguous placement or dropping invalid input. |
 
+**Local regression oracle:** Anchor B at the origin with X direction `(1,2,3)` and normal `(4,1,-2)`. With a single identity join from A to B and coincident reference points, both tolerances set to zero, expect no conflict. With the same transform but a 1 mm mismatch between its reference points, a distance tolerance of 0.5 mm must still report the join, a 1 mm gap within `1e-9` mm and no angular error. Existing rotation-only closure conflicts must still be detected.
+
 ### L12 test oracle
 
 **Status: complete.** The three L12 cases in [test_print_geometry.py](../tests/test_print_geometry.py) passed locally on Python 3.14 and 3.15. Clipping and vector PDF output still need H9.

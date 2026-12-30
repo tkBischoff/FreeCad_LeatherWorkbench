@@ -70,8 +70,8 @@ def place_assembly(
     """Place the anchored component, preferring joins in their given order.
 
     Poses map piece-local coordinates to world coordinates. Compare each
-    placed join's reference gaps (mm) and orientation error (rad) without
-    applying any corrective motion. Report conflicts in input join order.
+    placed join's reference gaps (mm) and each closure's orientation error
+    (rad) without applying corrective motion. Report conflicts in input order.
     """
     if not all(math.isfinite(value) and value >= 0 for value in (distance_tolerance, angle_tolerance)):
         raise ValueError("Assembly tolerances must be finite and nonnegative")
@@ -126,9 +126,10 @@ def place_assembly(
         )
         if not all(math.isfinite(gap) for gap in gaps):
             raise ValueError(f"{join.join_id}: reference gap must be finite")
-        angle = _rotation_error(fixed.compose(join.moving_to_fixed), moving)
+        is_tree_join = join in tree[join.fixed_id]
+        angle = 0.0 if is_tree_join else _rotation_error(fixed.compose(join.moving_to_fixed), moving)
         if max(gaps) > distance_tolerance or angle > angle_tolerance:
-            path = () if join in tree[join.fixed_id] else _tree_path(tree, join.fixed_id, join.moving_id)
+            path = () if is_tree_join else _tree_path(tree, join.fixed_id, join.moving_id)
             conflicts.append(JoinConflict(join.join_id, gaps, angle, path))
     return AssemblyPlacement(
         placements, tuple(name for name in instance_ids if name not in placements), tuple(conflicts)

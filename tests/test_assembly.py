@@ -54,6 +54,23 @@ class AssemblyTests(unittest.TestCase):
         self.assertAlmostEqual(conflict.angular_error, 0, delta=1e-9)
         self.assertEqual(self.place((ab, cb, displaced), tolerance=1).conflicts, ())
 
+    def test_tree_join_ignores_rotation_roundoff_but_reports_reference_gaps(self):
+        joint = AssemblyJoin("AB", "A", "B", translation(0), ((ORIGIN, ORIGIN),))
+        anchor = RigidTransform(Frame(ORIGIN, (1, 2, 3), (4, 1, -2)))
+        result = place_assembly(
+            ("A", "B"), (joint,), anchor_id="B", anchor=anchor, distance_tolerance=0, angle_tolerance=0,
+        )
+        self.assertEqual(result.conflicts, ())
+
+        mismatch = replace(joint, reference_pairs=((X, ORIGIN),))
+        result = place_assembly(
+            ("A", "B"), (mismatch,), anchor_id="B", anchor=anchor, distance_tolerance=0.5, angle_tolerance=0,
+        )
+        (conflict,) = result.conflicts
+        self.assertEqual((conflict.join_id, conflict.angular_error, conflict.accepted_path), ("AB", 0, ()))
+        (gap,) = conflict.gaps
+        self.assertAlmostEqual(gap, 1, delta=1e-9)
+
     def test_closure_detects_rotation_when_endpoints_coincide(self):
         ab, cb, ac = example_joins()
         turn = RigidTransform.around_axis(ORIGIN, X, angle=math.pi / 2)
