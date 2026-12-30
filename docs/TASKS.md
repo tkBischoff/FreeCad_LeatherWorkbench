@@ -29,6 +29,21 @@ All checks are **Local**. Use an absolute tolerance of 0.000000001 mm for numeri
 | Coincident line endpoints, nonfinite coordinates or angles, nonpositive radius, zero sweep or sweep greater than one full turn in magnitude | Segment construction fails. An empty path or a path whose segments meet with a 1 mm gap also fails. |
 | Sampling a 5 mm segment or path at `-1`, `6`, `nan`, or `inf` | Sampling fails rather than extrapolating or clamping. Distances `0` and `5` are valid. |
 
+### L2 test oracle
+
+**Status: complete.** The six L2 cases in [test_stitches.py](../tests/test_stitches.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L2.
+
+All checks are **Local**. Compare coordinates with an absolute tolerance of 0.000000001 mm, and check the number of marks exactly. Start at the start inset and advance by the requested pitch; the end inset is a limit, not a target to snap to.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Horizontal 12 mm path, pitch `3`, start inset `2`, end inset `2` | Marks at `(2, 0)`, `(5, 0)`, and `(8, 0)`. The window ends at `10` mm; `2` mm of unused length does not create an extra mark. |
+| Horizontal 12 mm path with pitch `3` and zero insets | Marks at `0`, `3`, `6`, `9`, and `12` mm. The exact final pitch is included. |
+| Horizontal 0.3 mm path, pitch `0.1`, zero insets | Four marks at `0`, `0.1`, `0.2`, and `0.3` mm. Nominal equality at the final mark is not lost to binary floating-point rounding. |
+| Line from `(9, 0)` to `(5, 0)` followed by a clockwise quarter arc of radius `5` centred at `(0, 0)`; pitch `5*pi/4`, start inset `4`, end inset `0` | Exactly three marks: the shared endpoint `(5, 0)`, the arc midpoint `(5/sqrt(2), -5/sqrt(2))`, and the end `(0, -5)`. The start inset consumes the 4 mm line, and two pitches cover the arc. |
+| Horizontal 12 mm path, pitch `3`, start inset `5`, end inset `7` | One mark at `(5, 0)`, the only allowed position. |
+| Nonpositive or nonfinite pitch, negative or nonfinite insets, or insets whose sum exceeds path length | Reject with `ValueError` rather than returning an empty or partial row. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
