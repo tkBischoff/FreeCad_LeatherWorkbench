@@ -87,7 +87,7 @@ def _bind_seams(seams: tuple[StitchSeam, ...], panels: tuple[MeshedPanel, ...],
     return tuple(bound)
 
 
-class _CollapsedStitchFace(ValueError):
+class _CollapsedShellFace(ValueError):
     pass
 
 
@@ -121,16 +121,18 @@ class _ShellPoint:
         position = self.rest + components @ self.basis
         eye = np.eye(3)
         jacobian = eye[:, :, None] * self.basis
+        outward = None
         if self.offset:
             fx, fy = (eye[:, :2] + components @ self.gradient).T
             cross = np.cross(fx, fy)
             length = np.linalg.norm(cross)
             if not math.isfinite(length) or length <= 1e-12:
-                raise _CollapsedStitchFace(f"{self.label}: cannot evaluate the normal of a collapsed surface")
+                raise _CollapsedShellFace(f"{self.label}: cannot evaluate the normal of a collapsed surface")
             normal = cross / length
+            outward = self.rotation @ (normal if self.offset > 0 else -normal)
             position += self.offset * normal
             cross_jac = (np.cross(eye, fy).T[:, :, None] * self.gradient[:, 0]
                          + np.cross(fx, eye).T[:, :, None] * self.gradient[:, 1])
             normalized_jac = (eye - np.outer(normal, normal)) @ cross_jac.reshape(3, -1) / length
             jacobian += self.offset * normalized_jac.reshape(jacobian.shape)
-        return self.rotation @ position + self.origin, self.rotation @ jacobian.reshape(3, -1)
+        return self.rotation @ position + self.origin, self.rotation @ jacobian.reshape(3, -1), outward

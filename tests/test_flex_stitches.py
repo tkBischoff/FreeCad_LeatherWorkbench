@@ -121,14 +121,14 @@ class RealShellStitchTests(unittest.TestCase):
         system = _PanelSystem(ng, meshing, a, _layout(a, False, True), (0, 0, 0), ng.Parameter(0))
         system.solution.components[0].Set(ng.CF((0, 0, ng.y / 2)))
         point = _ShellPoint(ng, system, a.panel.bind("normal-check", (2, 1)), 0.5)
-        position, analytic = point.evaluate()
+        position, analytic, _ = point.evaluate()
         np.testing.assert_allclose(position, (2, 1 - 0.5 / math.sqrt(5), 0.5 + 1 / math.sqrt(5)),
                                    rtol=0, atol=1e-8)
         for column, dof in enumerate(point.dofs.ravel()):
             previous = system.values[dof]
             system.values[dof] = previous + 1e-6
-            plus, _ = point.evaluate()
+            plus, _, _ = point.evaluate()
             system.values[dof] = previous - 1e-6
-            minus, _ = point.evaluate()
+            minus, _, _ = point.evaluate()
             system.values[dof] = previous
             np.testing.assert_allclose(analytic[:, column], (plus - minus) / 2e-6, rtol=0, atol=1e-7)

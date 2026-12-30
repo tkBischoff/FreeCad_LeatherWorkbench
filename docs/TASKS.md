@@ -4,9 +4,9 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 ## Open tasks: dependencies and execution order
 
-Offline, **FL7** is ready. Independently,
+Offline, **FL8** is ready. Independently,
 **H0** is ready on the target FreeCAD machine and **FV1** at the leather bench.
-L1-L39, U1-U6 and FL1-FL6 are
+L1-L39, U1-U6 and FL1-FL7 are
 already verified locally. None of the flexible work gates the rigid MVP.
 
 The **Depends on** cells below are acceptance prerequisites. The following is
@@ -16,16 +16,14 @@ one runnable order per track, not a requirement to finish unrelated branches:
 |---|---|
 | [MVP host and release](#freecad-integration-tasks) | Start H0, H1. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
 | [MVP samples and release](#end-to-end-verification-and-release-tasks) | H5 + H11 -> V1 (wallet); V1 + H6 + H8 + H10 -> V2 (pouch and lining). From V2, R1 (documentation/metadata) and V3 (physical printing) can proceed independently. Join both at R2 for the clean-install check, after H12-H14 have also passed. |
-| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL6 passed locally. Build FL7 (bonds); FL6 and FL7 must both pass before FL8 (contact), then FL9 (sleeve and bag). |
+| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4-FL7 passed locally. Start FL8 (contact), then FL9 (sleeve and bag). |
 | [Flexible host](#flexible-assembly-integration-freecad-required) | FH1 tests the selected backend in the host; FH2 needs H1/H4 and tested rest geometry, not a selected solver. FH2 + H3 + H8 + FL6 + FL7 -> FH3; FH1 + FH3 + FL9 -> FH4. FH4 + H11 -> FH5. |
 | [Physical validation](#flexible-assembly-physical-validation-bench-required) | FV1 can use measured coupons as soon as suitable samples and equipment are available. Join FV1 + FL9 at FV2. Neither FH5 nor the MVP printer check V3 substitutes for FV2 or blocks starting it. |
 
 **Clarify before running these gates:**
 
-- **FL7-FL9:** Define the local stitch/bond contact exclusions and penetration
-  limit before FL8.
-  FL7's sliding-ply control can prescribe common curvature without solving
-  contact (no dependency back on FL8). For FL9 fix the gusset geometry,
+- **FL8-FL9:** Define the local stitch/bond contact exclusions and penetration
+  limit before FL8. For FL9 fix the gusset geometry,
   supports/load, mirror seeds, sections and mesh-comparison tolerance before
   solving; the seam spacing and signed depths are *outputs*.
 - **H11 vs V1:** Check the export command on valid flat definitions with an
@@ -668,7 +666,7 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For t
 
 ## Flexible assembly logic (no FreeCAD)
 
-**Status:** FL1-FL6 are complete locally. FL7 is the next offline task.
+**Status:** FL1-FL7 are complete locally. FL8 is the next offline task.
 These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known mesh domains; identify them as such.
 
 **Handoff:** the host supplies validated flat domains, registered bond patches, persistent instance/mark IDs, material choices and user supports. The logic consumes material-space coordinates in mm and returns per-instance deformed positions and named diagnostics. Neither a document object nor a viewport selection belongs in a solver input. Deformed coordinates never become inputs to flat printing.
@@ -763,6 +761,70 @@ surfaces there differ by 2 mm in world Z. Check exact offsets within
 evaluate the constraint Jacobian against a centered `1e-6 mm` numerical
 perturbation of the displacement coefficients, within `1e-7` per entry;
 the geometric normal must contribute to that derivative.
+
+**FL7 oracle (local):** Supply a registered 20 x 10 mm patch with an
+explicitly omitted central 4 x 5 mm hole, on two 24 x 14 mm panels of
+thickness 1 and 2 mm. Use congruent source/target rest triangles, with
+three interior quadrature samples per triangle. On the coarse and refined
+fixtures the weights must sum to 180 mm² within `1e-9 mm²`, and no
+constraint sample may lie in the hole or in the surrounding unbonded
+margin. A constant traction of `0.1 N/mm²` must transfer `18 N` along the
+chosen axis, without depending on the number of cells or points. In the
+flat parallel placement, grain A and flesh B coincide at a neutral-surface
+spacing of `1.5 mm`; report signed normal separation and tangential slip
+within `1e-8 mm`. Reject a changed zone, cutout, thickness or instance
+binding with the joint ID; pure remeshing may rebind the same material map.
+Reject cells that are individually congruent but do not share one flat
+registration (for example, translating only the second target cell).
+
+**FL7 bending (local; real NGSolve/SciPy):** Fix a noncollinear set of
+posed support vertices on each panel near `X=0`, leaving the directors
+free, and apply gravity `(0,0,-9.81) m/s²` to a mass per area of
+`5e-6 kg/mm²` on each panel. Use a coarse grid aligned to the patch and
+hole, then subdivide the rest mesh and patch cells. Require a converged
+result with the free end deflected down by more than `1e-5 mm`, and both
+maximum absolute normal error and slip below `0.1 mm` at all quadrature
+samples. Record the values separately; a tiny weak-cell average alone
+does not pass the fixture. The FL5 force and moment limits still apply.
+
+**FL7 laminate control (local; prescribed small-curvature fields):** Take
+two identical isotropic 1 mm plies (`nu=0`) and a cylinder of radius
+100 mm through their common neutral surface. With an intact bond,
+prescribe a common angle `X/100`; the ply midsurfaces have radii
+99.5 and 100.5 mm, so their axial stretches are 0.995 and 1.005 while the
+facing surfaces coincide. With bond released, prescribe each ply's
+own arc-length angle `X/r` at the same two radii: each midsurface is
+unstrained and the material slides. For a 20 x 10 mm strip evaluate
+the membrane plus bending energy using the shell discretization. Relative
+to one free ply at radius 100 mm, expect energy ratios 8 (bonded) and
+2 (sliding), each within 2%. Check facing-point coincidence in the bonded
+field within `1e-7 mm` using a 2.5 mm mesh. This control is not a contact or equilibrium solve; it independently
+checks the neutral-axis mechanics of the offset coupling.
+
+**FL7 result:** [Bond registration](../freecad/leatherworking/core/flex_bonds.py)
+uses the preclipped rest triangles supplied by the caller, not CAD booleans
+or deformed proximity. It revalidates the named instances, zones and
+material geometry, and can rebind after pure remeshing. In the
+[shell solver](../freecad/leatherworking/core/flex_equilibrium.py), each
+cell uses a constant traction multiplier and three weighted face samples.
+Weak equilibrium checks cell-average coincidence; the separate sampled
+diagnostics show normal error and slip that an average can hide.
+
+The [FL7 tests](../tests/test_flex_bonds.py) verified a bonded area of
+180 mm², no samples in the hole or margin, and 1.5 mm flat neutral-surface
+spacing. Constant traction integrated to 18 N at both resolutions.
+Under gravity the finest fixture deflected about `0.00235 mm` at the
+free end. The measured errors were:
+
+| Patch cells | Max absolute normal error (mm) | Max slip (mm) |
+|---:|---:|---:|
+| 16 | `4.97e-6` | `1.47e-5` |
+| 40 | `1.38e-6` | `1.10e-5` |
+
+The prescribed bonded/sliding energy ratios passed the 2% limits.
+All 17 targeted real-backend checks passed; the dependency-free suite ran
+136 tests with six optional skips. The long FL4 coupon, coupled contact,
+and host integration were not run for FL7.
 
 **FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
 keeps the validated U3 order, binds on each rest mesh, and samples the actual
@@ -909,4 +971,4 @@ meshes and chart changes for directors near `-Z` have not been verified.
 No optional package is imported on normal workbench startup. Check the
 target host ABI and packaging separately in FH1.
 
-**Next by machine:** Offline, start FL7 with the selected backend. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
+**Next by machine:** Offline, start FL8 with the selected backend. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
