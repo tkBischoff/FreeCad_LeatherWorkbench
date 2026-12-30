@@ -229,6 +229,12 @@ This is **Local**. Plan a `300×400` mm A4 Body under default margins and overla
 
 These are **Local** checks on supplied millimetre readings. With a 0.5 mm tolerance and nominal 100 mm in each case, measurements X=99.5, Y=100.25 and join=100.75 give signed errors `-0.5`, `+0.25` and `+0.75`; only the join fails. With a different nominal join of 60 mm and reading 59.5, the join passes exactly at the lower limit. Missing readings leave that check unverified, independently of other checks. Reject invalid nominal lengths, readings or tolerance. No scale factor is computed; H9/V3 still require real output and measurements.
 
+### L39 test oracle: seam travel across a closed row's start
+
+**Status: complete locally.** [The two travel directions and datum identity checks](../tests/test_patterns.py) passed in the 105-test local suite. H3 remains open.
+
+These are **Local** checks on a 40 mm square punched every 5 mm. From 35 to 10 mm, positive travel is 15 mm with distances `(35,0,5,10)` and original punch numbers `(8,1,2,3)`. Negative travel is 25 mm with distances `(35,30,25,20,15,10)` and numbers `(8,7,6,5,4,3)`. A closed authored row that includes both distance 0 and 40 must reference the start punch at most once in this selection, without changing its printed row. Reject open paths, unpunched endpoints and zero-length choices; never infer a travel direction. Compare distances within `1e-9` mm and punch numbers exactly.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
@@ -433,4 +439,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Next in the backlog:** L1–L13 are complete. H0 is the first FreeCAD handoff and needs the target host. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Next in the backlog:** L1–L39 are complete locally. Run H0 on the target FreeCAD build before closing any host acceptance gate. V3 remains a separate physical acceptance check, not a local unit test or a proxy for H9.

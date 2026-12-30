@@ -6,7 +6,7 @@ from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_join
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
     FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow,
-    pair_stitch_rows, select_row_punches,
+    pair_stitch_rows, select_loop_punches, select_row_punches,
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
@@ -178,6 +178,35 @@ class PatternTests(unittest.TestCase):
             select_row_punches(row, start=12, end=8)
         with self.assertRaisesRegex(ValueError, "edge.*distinct punches"):
             select_row_punches(row, start=9, end=9)
+
+    def test_closed_punch_spans_follow_explicit_direction_and_keep_original_numbers(self):
+        square = rectangle(0, 0, 10, 10)
+        row = StitchRow("loop", square, pitch=5, loop_datum=0)
+        forward = select_loop_punches(row, start=35, end=10, direction="positive")
+        backward = select_loop_punches(row, start=35, end=10, direction="negative")
+        for span, length, distances, numbers in (
+            (forward, 15, (35, 0, 5, 10), (8, 1, 2, 3)),
+            (backward, 25, (35, 30, 25, 20, 15, 10), (8, 7, 6, 5, 4, 3)),
+        ):
+            self.assertEqual(span.length, length)
+            self.assertEqual(tuple(punch.distance for punch in span.punches), distances)
+            self.assertEqual(tuple(punch.number for punch in span.punches), numbers)
+            self.assertTrue(all(punch.row_id == "loop" for punch in span.punches))
+
+        authored = StitchRow("authored", square, explicit_distances=tuple(range(0, 41, 5)))
+        route = select_loop_punches(authored, start=35, end=10, direction="positive")
+        self.assertEqual(tuple(punch.number for punch in route.punches), (8, 1, 2, 3))
+        self.assertEqual(tuple(authored.distances()), tuple(range(0, 41, 5)))
+
+    def test_closed_punch_selection_rejects_open_and_unpunched_spans(self):
+        open_row = StitchRow("open", Path((Line((0, 0), (40, 0)),)), pitch=5)
+        with self.assertRaisesRegex(ValueError, "open.*closed path"):
+            select_loop_punches(open_row, start=35, end=10, direction="positive")
+        row = StitchRow("loop", rectangle(0, 0, 10, 10), pitch=5, loop_datum=0)
+        with self.assertRaisesRegex(ValueError, "loop.*8 mm.*not an existing punch"):
+            select_loop_punches(row, start=35, end=8, direction="negative")
+        with self.assertRaisesRegex(ValueError, "loop.*distinct punches"):
+            select_loop_punches(row, start=35, end=35, direction="positive")
 
 
 class GlueJointTests(unittest.TestCase):

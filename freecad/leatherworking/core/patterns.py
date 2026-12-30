@@ -147,6 +147,45 @@ def select_row_punches(row: StitchRow, *, start: float, end: float) -> tuple[Row
     return selected if start < end else selected[::-1]
 
 
+@dataclass(frozen=True)
+class LoopPunchSpan:
+    length: float
+    punches: tuple[RowPunch, ...]
+
+
+def select_loop_punches(
+    row: StitchRow, *, start: float, end: float, direction: Literal["positive", "negative"],
+) -> LoopPunchSpan:
+    """Select existing punches along one explicitly directed circuit interval.
+
+    Choose endpoints in [0, path length); the end of the drawing is its start.
+    """
+    length = row.path.length
+    if not row.path.is_closed:
+        raise ValueError(f"{row.mark_id}: wrap selection requires a closed path")
+    if direction not in ("positive", "negative"):
+        raise ValueError(f"{row.mark_id}: choose positive or negative loop travel")
+    if not (0 <= start < length and 0 <= end < length):
+        raise ValueError(f"{row.mark_id}: loop endpoints must be within one circuit")
+    if start == end:
+        raise ValueError(f"{row.mark_id}: loop endpoints must be distinct punches")
+
+    def travel(distance: float) -> float:
+        delta = distance - start if direction == "positive" else start - distance
+        return delta if delta >= 0 else length + delta
+
+    span_length = travel(end)
+    selected: dict[float, RowPunch] = {}
+    for number, distance in enumerate(row.distances(), start=1):
+        position = 0 if distance == length else distance
+        if travel(position) <= span_length and (position not in selected or distance == position):
+            selected[position] = RowPunch(row.mark_id, number, distance, row.path.point_at_distance(distance))
+    for endpoint in (start, end):
+        if endpoint not in selected:
+            raise ValueError(f"{row.mark_id}: {endpoint:g} mm is not an existing punch")
+    return LoopPunchSpan(span_length, tuple(selected[position] for position in sorted(selected, key=travel)))
+
+
 def pair_stitch_rows(
     first: StitchRow, second: StitchRow, *, reverse_second: bool, tolerance: float,
 ) -> tuple[tuple[Point, Point], ...]:
