@@ -57,6 +57,12 @@ All checks are **Local**. Compare IDs exactly. FreeCAD recompute and reopen rema
 | An assembly joins `front` / `pocket` / `edge` to `rear` / `back` / `edge` in seam `pocket-seam`. Resolve with both rows present, then replace the pocket's row with identical geometry named `spare`. | Initially resolve each row from its own definition. After the edit, raise an assembly-reference error naming `pocket-seam`, `pocket` and `edge`; neither `spare` nor the other piece's `edge` is substituted. Both pieces still produce one A4 tile each and retain their actual mapped rows. |
 | Remove or duplicate the referenced `front` instance or `pocket` definition. Separately, reassign `front` to `back` even though `back` has `edge`. | Report the missing or ambiguous ID in `pocket-seam`; reassignment reports the saved and current piece IDs instead of rebinding to the new piece. |
 
+### L17 test oracle: optional glue print instructions
+
+**Status: complete locally.** [The two-tile glue comparison](../tests/test_print_geometry.py) passed in the 69-test local suite. H10 remains open.
+
+This check is **Local**. Plan the 250 x 80 mm A4 Body fixture with its 4 x 2 mm flesh-side glue zone starting at `(170,25)`. Map the same two tiles with glue enabled and disabled. The enabled instructions carry the `glue` ID, `flesh` face, `GLUE` label and zone starts at `(186,218)` and `(18,218)` mm, within `1e-9` mm. Disabled instructions contain no zone or glue label; both results have the same tiles, clips, cuts, stitch paths, punches and folds. The source zone is unchanged. The real hatch and grayscale legibility remain H10 checks.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

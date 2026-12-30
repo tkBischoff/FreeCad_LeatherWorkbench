@@ -120,6 +120,20 @@ class PrintGeometryTests(unittest.TestCase):
         self.assertCoordinates(self.piece.folds[0].line.start, (170, 20))
         self.assertCoordinates(self.piece.glue_zones[0].region.segments[0].start, (170, 25))
 
+    def test_optional_glue_only_changes_adhesive_instructions(self):
+        source_zone, = self.piece.glue_zones
+        for tile, source_page, x in zip(self.tiles, self.pages, (186, 18), strict=True):
+            enabled = map_tile_geometry(self.piece, tile, include_glue=True)
+            disabled = map_tile_geometry(self.piece, tile, include_glue=False)
+            self.assertEqual(enabled, source_page)
+            (zone,) = enabled.glue_zones
+            self.assertEqual((zone.mark_id, zone.face, enabled.glue_label), ("glue", "flesh", "GLUE"))
+            self.assertCoordinates(zone.region.segments[0].start, (x, 218))
+            self.assertIsNone(disabled.glue_label)
+            self.assertEqual(disabled, replace(enabled, glue_zones=()))
+        self.assertIs(self.piece.glue_zones[0], source_zone)
+        self.assertCoordinates(source_zone.region.segments[0].start, (170, 25))
+
     def test_explicit_punches_pair_in_reverse_but_print_in_source_order(self):
         first = StitchRow(
             "rightward", Path((Line((170, 40), (176, 40)),)), explicit_distances=(0, 1, 4, 6)

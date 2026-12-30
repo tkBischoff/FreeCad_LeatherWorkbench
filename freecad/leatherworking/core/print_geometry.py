@@ -25,9 +25,13 @@ class TileGeometry:
     folds: tuple[FoldLine, ...]
     glue_zones: tuple[GlueZone, ...]
 
+    @property
+    def glue_label(self) -> str | None:
+        return "GLUE" if self.glue_zones else None
 
-def map_tile_geometry(piece: PatternPiece, tile: Tile) -> TileGeometry:
-    """Translate a piece into one of its tiles without resizing or reflecting it."""
+
+def map_tile_geometry(piece: PatternPiece, tile: Tile, *, include_glue: bool = True) -> TileGeometry:
+    """Translate a piece without resizing or reflecting it, optionally omitting glue."""
     dx, dy = tile.translation
 
     def point_at_page(point: Point) -> Point:
@@ -56,5 +60,5 @@ def map_tile_geometry(piece: PatternPiece, tile: Tile) -> TileGeometry:
         folds=tuple(FoldLine(fold.mark_id, line_at_page(fold.line)) for fold in piece.folds),
         glue_zones=tuple(
             GlueZone(zone.mark_id, path_at_page(zone.region), zone.face) for zone in piece.glue_zones
-        ),
+        ) if include_glue else (),
     )
