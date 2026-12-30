@@ -133,6 +133,18 @@ All checks are **Local**. Use `1e-9` mm to locate named mark centres among the p
 | Pair two 12 mm horizontal rows with punches at `0,3,6,9,12` mm. Name the first-side mark at 3 mm `front-datum` and the second-side mark at 9 mm `back-datum`. | As-directed order yields a mismatch naming the seam, both marks, and pair numbers 2 and 4. Explicitly reversing the second order yields a verified match at pair 2. Inspection does not reverse or rewrite any pairs. |
 | Supply no designated pair, a designated mark off its row, or a tolerance that matches more than one punch for a mark. | No designation returns not evaluated. Missing and ambiguous marks produce explicit errors naming the seam and mark, without a success result or nearest-mark fallback. |
 
+### L24 test oracle: propagate named fold regions
+
+**Status: complete locally.** [The named fold tree and invalid parentage checks](../tests/test_folds.py) passed in the 84-test local suite. H6 remains open.
+
+All checks are **Local**. Compare world positions within `1e-9` mm. Splitting geometry and assigning marks in FreeCAD remain H6.
+
+| Setup | Expected result and verification |
+|---|---|
+| An anchored region, middle and tip share flat XY. Supply hinges along `+X` at `y=0` and `y=10` in child-before-parent order. Both angles are `+pi/2`. | A mark `(2,5)` on the middle reaches `(2,0,5)` and `(2,15)` on the tip reaches `(2,-5,10)`. The middle and tip map every point on their shared hinge to the same point. |
+| Set only the second angle to zero. Repeat with the anchor translated by `(3,4,5)` to verify pose composition. | With the identity anchor the tip becomes `(2,0,15)`; the middle stays `(2,0,5)`. With the translated anchor these results become `(5,4,20)` and `(5,4,10)`. Source marks and the supplied anchor are unchanged. |
+| Supply a cycle disconnected from the anchor, two parents for a child, or an unknown region. | Reject with `ValueError` rather than producing partial or ambiguous preview positions. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
