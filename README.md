@@ -22,6 +22,7 @@ The manifest is for local development. Do not submit to Addon Manager until the 
 
 ## Project documents
 
+- [FreeCAD add-on development agent skill](./.github/skills/freecad-addon-development/SKILL.md) - reusable guidance for building and checking FreeCAD extensions. In a skills-enabled Copilot chat, invoke `/freecad-addon-development` or describe the FreeCAD task. To reuse it in another repository, copy the entire skill directory under `.github/skills/`; it is agent tooling, not a FreeCAD `Mod` installation.
 - [Requirements and acceptance examples](./docs/REQUIREMENTS.md)
 - [Ordered implementation backlog](./docs/TASKS.md)
 - [Workbench interface implementation plan](./docs/INTERFACE-PLAN.md)
