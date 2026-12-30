@@ -515,6 +515,15 @@ These are the decisions behind the [planned commands and panels](./INTERFACE-PLA
 
 **U2 implemented locally:** Populate `PatternPiece.seam_paths` and call `pair_saved_path_spans` for paired local positions and both lengths. `test_explicit_path_pairs_are_preview_only_and_never_resolve_to_cut_edge` passed in the 111-test local suite.
 
+### U3 test oracle
+
+- **Local:** Pick `pocket-2` as Side B of two instances of a single definition with a 12 mm row punched every 3 mm. Validate lengths and positions within `1e-9` mm and IDs, pair count (5), and order exactly. Reversing B changes its endpoint partners from 0/12 to 12/0 mm; A is unchanged. Revalidate the proposal after deleting `pocket-2`; expect a Side B error naming the removed instance.
+- **Local:** Designate registration crosses at A=3 mm and B=9 mm. Expect a mismatch (one-based pairs 2 and 4) without reversal, and a match at pair 2 with reversal. A deleted registration mark must identify its side.
+- **Local:** Pair a 12 mm explicit path with a 12 mm row at 4 mm pitch. With four samples including endpoints, both ordered travel lists are 0, 4, 8, 12 mm within `1e-9` mm. A request for five samples cannot change the row and must fail.
+- **FreeCAD, open:** H3 must display the ordered preview and persist exactly the accepted side references, with H5 responsible for placement.
+
+**U3 implemented locally:** Call `preview_seam` with a `SeamProposal` both for preview and again with current definitions before acceptance. Use `authored` with two row picks (no count override) or `include-both` and a shared count when a pick is an explicit path. The preview retains the proposal, ordered local positions and registration result. The instance, registration and mixed-span regressions passed in the 113-test local suite.
+
 ### What the FreeCAD implementer should plug in
 
 **All rows below: implement on the FreeCAD machine (No for offline implementation in this split).** Each H ID remains a separate task with its original acceptance checks below. The U IDs in this table are additional prerequisites for the corresponding host action; the L IDs are reusable logic, not new work.

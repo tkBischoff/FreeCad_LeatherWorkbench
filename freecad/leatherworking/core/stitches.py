@@ -228,3 +228,10 @@ def _seam_positions(
     if any((b - a) * direction <= 0 for a, b in zip(positions, positions[1:])):
         raise ValueError(f"{span.name}: stitch marks must be distinct and in span order")
     return positions
+
+
+def sample_seam_positions(span: SeamSpan, *, stitch_count: int) -> tuple[float, ...]:
+    """Sample an explicit interval by distance, including both endpoints."""
+    if type(stitch_count) is not int or stitch_count < 2:
+        raise ValueError("Seam stitch count must be an integer of at least two")
+    return _seam_positions(span, stitch_count, 0, None)

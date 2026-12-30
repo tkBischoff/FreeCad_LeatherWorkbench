@@ -174,7 +174,7 @@ def check_seam_orientation(
         ]
         if len(matches) != 1:
             problem = "no punch" if not matches else "more than one punch"
-            raise ValueError(f"{seam_id}: registration mark {mark.mark_id!r} matches {problem}")
+            raise ValueError(f"{seam_id}, Side {'AB'[side]}: registration mark {mark.mark_id!r} matches {problem}")
         return matches[0]
 
     first, second = registration

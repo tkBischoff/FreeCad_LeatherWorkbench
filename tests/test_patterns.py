@@ -5,14 +5,14 @@ import unittest
 from freecad.leatherworking.core.glue_joints import GlueJoint, resolve_glue_joint, summarize_adhesive_coverage
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
-    FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, SeamPath, StitchRow,
+    AlignmentMark, FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, SeamPath, StitchRow,
     pair_stitch_rows, select_loop_punches, select_row_punches,
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.seam_references import (
-    SavedPathSpan, SavedSeamSpan, SeamPathReference, SeamReferenceError, SeamRowReference,
-    pair_saved_path_spans, pair_saved_row_punches, pair_saved_seam, resolve_seam_rows,
+    SavedPathSpan, SavedSeamSpan, SeamPathReference, SeamPick, SeamProposal, SeamReferenceError, SeamRowReference,
+    pair_saved_path_spans, pair_saved_row_punches, pair_saved_seam, preview_seam, resolve_seam_rows,
 )
 from freecad.leatherworking.core.tile_layout import PaperSize
 
@@ -405,3 +405,51 @@ class SeamReferenceTests(unittest.TestCase):
             self.assertEqual(map_tile_geometry(piece, page.tile).stitch_rows, ())
         with self.assertRaisesRegex(SeamReferenceError, "guide-seam.*back.*missing seam path 'guide'"):
             pair((pieces[0], replace(pieces[1], seam_paths=())))
+
+    def test_seam_preview_preserves_the_picked_instance_and_checks_registration(self):
+        path = Path((Line((0, 0), (12, 0)),))
+        marks = (AlignmentMark("near", (3, 0)), AlignmentMark("far", (9, 0)))
+        pocket = replace(self.pocket, stitch_rows=(StitchRow("edge", path, pitch=3),), alignment_marks=marks)
+        pocket_1, pocket_2 = PatternInstance("pocket-1", "pocket"), PatternInstance("pocket-2", "pocket")
+        a = SeamPick(SavedSeamSpan(self.first, 0, 12))
+        b = SeamPick(SavedSeamSpan(SeamRowReference("pocket-2", "pocket", "edge"), 0, 12))
+        proposal = SeamProposal("pocket-seam", a, b, "overlap", "authored", False, 1e-9)
+        instances = (self.front, pocket_1, pocket_2)
+        for reverse, (b_first, b_last) in ((False, (0, 12)), (True, (12, 0))):
+            requested = replace(proposal, reverse_second=reverse)
+            result = preview_seam(requested, instances, (pocket,))
+            self.assertEqual(result.proposal, requested)
+            self.assertEqual(result.proposal.side_b, b)
+            self.assertEqual(result.count, 5)
+            self.assertAlmostEqual(result.first_length, 12, delta=1e-9)
+            self.assertAlmostEqual(result.second_length, 12, delta=1e-9)
+            self.assertEqual(tuple(p.distance for p in result.first_pair), (0, b_first))
+            self.assertEqual(tuple(p.distance for p in result.last_pair), (12, b_last))
+            self.assertIsNone(result.registration)
+        with self.assertRaisesRegex(SeamReferenceError, "pocket-seam, Side B.*missing instance 'pocket-2'"):
+            preview_seam(result.proposal, (self.front, pocket_1), (pocket,))
+        registered = replace(proposal, side_a=replace(a, registration_id="near"),
+                             side_b=replace(b, registration_id="far"))
+        with self.assertRaisesRegex(SeamReferenceError, "Side A.*pair 2.*Side B.*pair 4"):
+            preview_seam(registered, instances, (pocket,))
+        reversed_proposal = replace(registered, reverse_second=True)
+        check = preview_seam(reversed_proposal, instances, (pocket,)).registration
+        assert check is not None
+        self.assertEqual((check.first_pair, check.second_pair), (2, 2))
+        with self.assertRaisesRegex(SeamReferenceError, "Side B.*missing registration mark 'far'"):
+            preview_seam(reversed_proposal, instances, (replace(pocket, alignment_marks=marks[:1]),))
+
+    def test_seam_preview_pairs_explicit_path_with_existing_row(self):
+        path = Path((Line((0, 0), (12, 0)),))
+        pocket = replace(self.pocket, seam_paths=(SeamPath("guide", path),), stitch_rows=())
+        back = replace(self.back, stitch_rows=(StitchRow("edge", path, pitch=4),))
+        a = SeamPick(SavedPathSpan(SeamPathReference("front", "pocket", "guide"), 0, 12))
+        b = SeamPick(SavedSeamSpan(self.second, 0, 12))
+        proposal = SeamProposal("mixed-seam", a, b, "edge", "include-both", False, 1e-9, stitch_count=4)
+        instances, pieces = (self.front, self.rear), (pocket, back)
+        result = preview_seam(proposal, instances, pieces)
+        for (left, right), x in zip(result.pairs, (0, 4, 8, 12), strict=True):
+            self.assertAlmostEqual(left.distance, x, delta=1e-9)
+            self.assertAlmostEqual(right.distance, x, delta=1e-9)
+        with self.assertRaisesRegex(SeamReferenceError, "mixed-seam.*Side B.*expected 5 manual stitch marks"):
+            preview_seam(replace(proposal, stitch_count=5), instances, pieces)
