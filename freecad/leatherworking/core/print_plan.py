@@ -41,6 +41,10 @@ class PrintPiece:
             point for path in paths for segment in path.segments for point in _extrema(segment)
         ]
         points.extend(point for fold in piece.folds for point in _extrema(fold.line))
+        for mark in piece.alignment_marks:
+            x, y = mark.center
+            size = mark.half_size
+            points.extend(((x - size, y - size), (x + size, y + size)))
         xs, ys = zip(*points)
         metadata = piece.metadata
         try:

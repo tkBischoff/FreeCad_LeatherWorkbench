@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from freecad.leatherworking.core.paths import Arc, Line, Path
 from freecad.leatherworking.core.patterns import (
-    FoldLine, GlueZone, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
+    AlignmentMark, FoldLine, GlueZone, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
@@ -133,6 +133,32 @@ class PrintGeometryTests(unittest.TestCase):
             self.assertEqual(disabled, replace(enabled, glue_zones=()))
         self.assertIs(self.piece.glue_zones[0], source_zone)
         self.assertCoordinates(source_zone.region.segments[0].start, (170, 25))
+
+    def test_alignment_cross_keeps_its_identity_across_tiles(self):
+        marked = replace(self.piece, alignment_marks=(AlignmentMark("datum", (173, 40)),))
+        plan = build_print_plan((PrintPiece.from_pattern(marked),), PaperSize.A4)
+        original = build_print_plan((PrintPiece.from_pattern(self.piece),), PaperSize.A4)
+        self.assertEqual(plan, original)
+        for tile, source_page, x in zip(self.tiles, self.pages, (189, 21), strict=True):
+            page = map_tile_geometry(marked, tile)
+            (mark,) = page.alignment_marks
+            self.assertEqual((mark.mark_id, mark.half_size), ("datum", 1))
+            self.assertCoordinates(mark.center, (x, 233))
+            self.assertEqual(replace(page, alignment_marks=()), source_page)
+
+    def test_print_bounds_include_both_arms_of_alignment_cross(self):
+        piece = PatternPiece(
+            self.piece.metadata, rectangle(0, 0, 20, 10),
+            alignment_marks=(AlignmentMark("corner", (20, 10), half_size=2),),
+        )
+        self.assertEqual(PrintPiece.from_pattern(piece).bounds, Rect(0, 0, 22, 12))
+
+    def test_alignment_cross_requires_unique_id_and_finite_geometry(self):
+        with self.assertRaisesRegex(ValueError, "duplicate mark_id 'fold'"):
+            replace(self.piece, alignment_marks=(AlignmentMark("fold", (173, 40)),))
+        for center, size in (((math.nan, 40), 1), ((173, 40), 0), ((173, 40), math.inf)):
+            with self.subTest(center=center, size=size), self.assertRaisesRegex(ValueError, "datum"):
+                AlignmentMark("datum", center, half_size=size)
 
     def test_explicit_punches_pair_in_reverse_but_print_in_source_order(self):
         first = StitchRow(

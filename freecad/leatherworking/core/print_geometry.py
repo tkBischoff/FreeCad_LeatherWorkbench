@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from .paths import Arc, Line, Path, Point
-from .patterns import FoldLine, GlueZone, PatternPiece
+from .patterns import AlignmentMark, FoldLine, GlueZone, PatternPiece
 from .tile_layout import Rect, Tile
 
 
@@ -24,6 +24,7 @@ class TileGeometry:
     stitch_rows: tuple[TileStitchRow, ...]
     folds: tuple[FoldLine, ...]
     glue_zones: tuple[GlueZone, ...]
+    alignment_marks: tuple[AlignmentMark, ...] = ()
 
     @property
     def glue_label(self) -> str | None:
@@ -61,4 +62,8 @@ def map_tile_geometry(piece: PatternPiece, tile: Tile, *, include_glue: bool = T
         glue_zones=tuple(
             GlueZone(zone.mark_id, path_at_page(zone.region), zone.face) for zone in piece.glue_zones
         ) if include_glue else (),
+        alignment_marks=tuple(
+            AlignmentMark(mark.mark_id, point_at_page(mark.center), mark.half_size)
+            for mark in piece.alignment_marks
+        ),
     )

@@ -63,6 +63,18 @@ All checks are **Local**. Compare IDs exactly. FreeCAD recompute and reopen rema
 
 This check is **Local**. Plan the 250 x 80 mm A4 Body fixture with its 4 x 2 mm flesh-side glue zone starting at `(170,25)`. Map the same two tiles with glue enabled and disabled. The enabled instructions carry the `glue` ID, `flesh` face, `GLUE` label and zone starts at `(186,218)` and `(18,218)` mm, within `1e-9` mm. Disabled instructions contain no zone or glue label; both results have the same tiles, clips, cuts, stitch paths, punches and folds. The source zone is unchanged. The real hatch and grayscale legibility remain H10 checks.
 
+### L18 test oracle: piece alignment crosses
+
+**Status: complete locally.** [The overlap, bounds and invalid-mark checks](../tests/test_print_geometry.py) passed in the 72-test local suite. H2 and H9 remain open.
+
+All checks are **Local**. Compare coordinates in millimetres within `1e-9`; compare IDs and counts exactly.
+
+| Setup | Expected result and verification |
+|---|---|
+| Put a 1 mm half-size cross named `datum` at `(173,40)` on the two-column A4 Body. | The tile instructions show centres `(189,233)` and `(21,233)` with the same ID and size. The page joins and all previously mapped cuts and punches are unchanged. |
+| On a `20×10` mm outline at `(0,0)`, place a 2 mm half-size cross at `(20,10)`. | The print bounds extend to `(22,12)` so both arms remain printable. |
+| Reuse fold ID `fold` for a cross, use a nonfinite centre, or set a nonpositive/nonfinite size. | Reject with `ValueError` rather than producing ambiguous or invalid instructions. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

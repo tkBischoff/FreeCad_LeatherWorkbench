@@ -125,6 +125,23 @@ class GlueZone:
 
 
 @dataclass(frozen=True)
+class AlignmentMark:
+    """A named piece-local cross with a half-arm length in millimetres."""
+
+    mark_id: str
+    center: Point
+    half_size: float = 1
+
+    def __post_init__(self) -> None:
+        _require_text(self.mark_id, "mark_id")
+        if not math.isfinite(self.half_size) or self.half_size <= 0:
+            raise ValueError(f"{self.mark_id}: alignment cross half-size must be finite and positive")
+        if not all(math.isfinite(value + delta) for value in self.center
+                   for delta in (-self.half_size, self.half_size)):
+            raise ValueError(f"{self.mark_id}: alignment cross coordinates must be finite")
+
+
+@dataclass(frozen=True)
 class PatternPiece:
     """One cut definition; the host checks outline and region topology."""
 
@@ -134,10 +151,11 @@ class PatternPiece:
     stitch_rows: tuple[StitchRow, ...] = ()
     folds: tuple[FoldLine, ...] = ()
     glue_zones: tuple[GlueZone, ...] = ()
+    alignment_marks: tuple[AlignmentMark, ...] = ()
 
     def __post_init__(self) -> None:
         seen: set[str] = set()
-        for mark in (*self.stitch_rows, *self.folds, *self.glue_zones):
+        for mark in (*self.stitch_rows, *self.folds, *self.glue_zones, *self.alignment_marks):
             if mark.mark_id in seen:
                 raise ValueError(f"{self.metadata.piece_id}: duplicate mark_id {mark.mark_id!r}")
             seen.add(mark.mark_id)
