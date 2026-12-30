@@ -31,7 +31,7 @@ class PrintGeometryTests(unittest.TestCase):
     def setUp(self):
         self.piece = example_piece()
         plan = build_print_plan(
-            (PrintPiece("Body", Rect(0, 0, 250, 80), mirrored=True),), PaperSize.A4
+            (PrintPiece.from_pattern(self.piece),), PaperSize.A4
         )
         self.tiles = tuple(page.tile for page in plan.tiles)
         self.pages = tuple(map_tile_geometry(self.piece, tile) for tile in self.tiles)
@@ -39,6 +39,43 @@ class PrintGeometryTests(unittest.TestCase):
     def assertCoordinates(self, actual, expected):
         for value, reference in zip(actual, expected, strict=True):
             self.assertAlmostEqual(value, reference, delta=1e-9)
+
+    def test_print_bounds_follow_the_swept_arc_in_either_direction(self):
+        for start, sweep in ((0, math.pi), (3 * math.pi, -math.pi)):
+            with self.subTest(sweep=sweep):
+                arc = Arc((0, 0), 10, start, sweep)
+                piece = PatternPiece(
+                    PatternMetadata("pocket", "Pocket", "grain", 1, quantity=2, mirrored=True),
+                    Path((arc, Line(arc.end, arc.start))),
+                )
+                print_piece = PrintPiece.from_pattern(piece)
+                bounds = print_piece.bounds
+                self.assertCoordinates(
+                    (bounds.x_min, bounds.y_min, bounds.x_max, bounds.y_max), (-10, 0, 10, 10)
+                )
+                (page,) = build_print_plan((print_piece,), PaperSize.A4).tiles
+                self.assertEqual(page.label, "P1-R1-C1 | Page 2 | Pocket (mirrored) | Cut 2")
+                mapped_arc = map_tile_geometry(piece, page.tile).outline.segments[0]
+                self.assertIsInstance(mapped_arc, Arc)
+                self.assertCoordinates(mapped_arc.center, (26, 263))
+                dx, dy = page.tile.translation
+                expected_x = 10 if sweep > 0 else -10
+                self.assertCoordinates((mapped_arc.start[0] - dx, mapped_arc.start[1] - dy), (expected_x, 0))
+
+    def test_print_bounds_include_all_printable_layers(self):
+        piece = PatternPiece(
+            self.piece.metadata, rectangle(0, 0, 20, 10),
+            cutouts=(Path((Arc((10, 0), 2, 0, -math.tau),)),),
+            stitch_rows=(StitchRow("row", Path((Line((19, 4), (23, 4)),)), pitch=2),),
+            folds=(FoldLine("fold", Line((0, 0), (-1, 5))),),
+            glue_zones=(GlueZone("zone", rectangle(2, 9, 4, 4), "flesh"),),
+        )
+        self.assertEqual(PrintPiece.from_pattern(piece).bounds, Rect(-1, -2, 23, 13))
+
+    def test_degenerate_print_bounds_name_the_piece(self):
+        piece = PatternPiece(self.piece.metadata, Path((Line((0, 0), (20, 0)),)))
+        with self.assertRaisesRegex(ValueError, "Body:.*positive width and height"):
+            PrintPiece.from_pattern(piece)
 
     def test_geometry_is_translated_at_one_to_one_and_clip_is_separate(self):
         first, second = self.pages

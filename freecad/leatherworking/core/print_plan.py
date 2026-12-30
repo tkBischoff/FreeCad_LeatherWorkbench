@@ -1,9 +1,11 @@
 """Page instructions in millimetres, independent of the PDF renderer."""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+import math
 
-from .paths import Point
+from .paths import Arc, Line, Point
+from .patterns import PatternPiece
 from .tile_layout import Insets, PaperSize, Rect, Tile, TileGrid, layout_tiles, printable_area
 
 
@@ -27,6 +29,38 @@ class PrintPiece:
             raise ValueError("A print piece must have a name")
         if type(self.quantity) is not int or self.quantity < 1:
             raise ValueError(f"{self.name}: print quantity must be a positive integer")
+
+    @classmethod
+    def from_pattern(cls, piece: PatternPiece) -> "PrintPiece":
+        """Derive millimetre bounds and labels from the flat printable geometry."""
+        paths = (
+            piece.outline, *piece.cutouts, *(row.path for row in piece.stitch_rows),
+            *(zone.region for zone in piece.glue_zones),
+        )
+        points = [
+            point for path in paths for segment in path.segments for point in _extrema(segment)
+        ]
+        points.extend(point for fold in piece.folds for point in _extrema(fold.line))
+        xs, ys = zip(*points)
+        metadata = piece.metadata
+        try:
+            bounds = Rect(min(xs), min(ys), max(xs), max(ys))
+        except ValueError as error:
+            raise ValueError(f"{metadata.name}: {error}") from error
+        return cls(metadata.name, bounds, metadata.quantity, metadata.mirrored)
+
+
+def _extrema(segment: Line | Arc) -> Iterator[Point]:
+    yield segment.start
+    yield segment.end
+    if isinstance(segment, Arc):
+        x, y = segment.center
+        start = math.remainder(segment.start_angle, math.tau)
+        for quarter, (dx, dy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
+            angle = quarter * (math.pi / 2)
+            travel = angle - start if segment.sweep > 0 else start - angle
+            if travel % math.tau <= abs(segment.sweep):
+                yield x + dx * segment.radius, y + dy * segment.radius
 
 
 @dataclass(frozen=True)

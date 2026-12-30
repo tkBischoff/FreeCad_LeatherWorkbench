@@ -8,7 +8,7 @@ from freecad.leatherworking.core.patterns import (
 )
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
-from freecad.leatherworking.core.tile_layout import PaperSize, Rect
+from freecad.leatherworking.core.tile_layout import PaperSize
 from freecad.leatherworking.core.transforms import Frame, RigidTransform, align_flat_faces
 
 
@@ -69,8 +69,7 @@ def preview_wallet(pocket, backing, pairs, spacing):
 
 def wallet_print(pocket, backing):
     pieces = {
-        PrintPiece(pocket.metadata.name, Rect(0, 0, 190, 60)): pocket,
-        PrintPiece(backing.metadata.name, Rect(0, 0, 200, 70)): backing,
+        PrintPiece.from_pattern(piece): piece for piece in (pocket, backing)
     }
     plan = build_print_plan(tuple(pieces), PaperSize.A4)
     return plan, tuple(map_tile_geometry(pieces[page.piece], page.tile) for page in plan.tiles)

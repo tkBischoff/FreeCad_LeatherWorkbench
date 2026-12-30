@@ -34,6 +34,18 @@ All checks are **Local**. Compare coordinates and travel in millimetres within `
 | Use a 6 mm line with a 2.5 mm pitch, then pair it to a row with authored distances `(0,2.5,5)`. | Verify that both rows retain three points at travel `(0,2.5,5)` and that no punch is added at the cut-off endpoint 6 mm. |
 | Author empty, duplicate, decreasing, negative, past-end or nonfinite distances, or combine explicit distances with pitch or a nonzero inset. | Row construction raises an error naming the row, rather than producing a partial or resampled row. |
 
+### L15 test oracle: derive print bounds and labels
+
+**Status: complete locally.** [Print geometry](../tests/test_print_geometry.py) and the [wallet fixture](../tests/test_wallet_workflow.py) passed in the 66-test local suite. H9 and V3 remain open.
+
+All checks are **Local**. Compare coordinates in millimetres within `1e-9`; compare labels exactly.
+
+| Setup | Expected result and verification |
+|---|---|
+| Close an upper radius-10 semicircle about `(0,0)` with its diameter. Traverse counterclockwise from `0` and clockwise from `pi + 2*pi`. Use the name Pocket, mirrored handedness and quantity 2. | Bounds are `(-10,0)` to `(10,10)`, from the diameter endpoints and top cardinal point only. The only A4 tile says `P1-R1-C1 \| Page 2 \| Pocket (mirrored) \| Cut 2`. Its mapped arc centre is `(26,263)` and its source arc start is unchanged after subtracting the tile translation. |
+| On a `20×10` mm outline at `(0,0)`, place a full radius-2 circle at `(10,0)` as a cutout, a stitch line from `(19,4)` to `(23,4)`, a fold from `(0,0)` to `(-1,5)`, and a glue region spanning `(2,9)` to `(6,13)`. | The combined printable bounds are `(-1,-2)` to `(23,13)`. Verify that each layer contributes its own extreme; no assembly pose is an input. |
+| Derive bounds from an outline consisting only of a horizontal line with no other geometry. | Reject with `ValueError` naming the piece; do not make a zero-height tile. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
