@@ -3,6 +3,8 @@
 import math
 import unittest
 
+from freecad.leatherworking.core.flex_equilibrium import _shell_fields
+
 
 def _candidate():
     import ngsolve as ng
@@ -12,23 +14,6 @@ def _candidate():
     from scipy.sparse.linalg import spsolve
 
     return ng, MakeStructured2DMesh, np, coo_matrix, spsolve
-
-
-def _shell_fields(ng, displacement, director_parameters):
-    # Stereographic coordinates give a unit director without a length constraint.
-    p, q = director_parameters[0], director_parameters[1]
-    denominator = 1 + p * p + q * q
-    director = ng.CF((2 * p, 2 * q, 1 - p * p - q * q)) / denominator
-    partials = ng.Grad(director_parameters)
-    dd = (
-        ng.OuterProduct(ng.CF((2, 0, -2 * p)) - 2 * p * director, partials[0, :])
-        + ng.OuterProduct(ng.CF((0, 2, -2 * q)) - 2 * q * director, partials[1, :])
-    ) / denominator
-    gradient = ng.CF((1, 0, 0, 1, 0, 0), dims=(3, 2)) + ng.Grad(displacement)
-    strain = (gradient.trans * gradient - ng.Id(2)) / 2
-    curvature = ng.Sym(gradient.trans * dd)
-    shear = gradient.trans * director
-    return gradient, strain, curvature, shear
 
 
 def _section(ng, x):

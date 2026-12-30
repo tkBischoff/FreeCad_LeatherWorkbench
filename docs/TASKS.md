@@ -4,9 +4,9 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 ## Open tasks: dependencies and execution order
 
-Three tasks can move now, on different equipment: **FL5** in ordinary Python,
-**H0** on the target FreeCAD machine, and **FV1** at the leather bench.
-L1-L39, U1-U6 and FL1-FL4 are
+Offline, **FL6** and **FL7** are ready; take one at a time. Independently,
+**H0** is ready on the target FreeCAD machine and **FV1** at the leather bench.
+L1-L39, U1-U6 and FL1-FL5 are
 already verified locally. None of the flexible work gates the rigid MVP.
 
 The **Depends on** cells below are acceptance prerequisites. The following is
@@ -16,14 +16,14 @@ one runnable order per track, not a requirement to finish unrelated branches:
 |---|---|
 | [MVP host and release](#freecad-integration-tasks) | Start H0, H1. From H1, deliver first-use guidance (H12), marks and tree editing (H2 then H13), instances (H4), and glue zones (H7) independently. Flat printing: H2 -> H9 -> H11, without waiting for assembly commands. Seams: join H2 + H4 at H3; then H14 (panel cleanup) and H5 (placement/inspection) can proceed independently. H5 -> H6 for folds. H4 + H7 -> H8 for glue coverage; H7 + H11 -> H10 for glue printing. |
 | [MVP samples and release](#end-to-end-verification-and-release-tasks) | H5 + H11 -> V1 (wallet); V1 + H6 + H8 + H10 -> V2 (pouch and lining). From V2, R1 (documentation/metadata) and V3 (physical printing) can proceed independently. Join both at R2 for the clean-install check, after H12-H14 have also passed. |
-| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4 passed the shell benchmarks, so start FL5. From FL5 build FL6 (stitches) and FL7 (bonds) independently; both must pass before FL8 (contact), then FL9 (sleeve and bag). |
+| [Flexible solver, offline](#flexible-assembly-logic-no-freecad) | FL4 and FL5 passed locally. Build FL6 (stitches) and FL7 (bonds) independently; both must pass before FL8 (contact), then FL9 (sleeve and bag). |
 | [Flexible host](#flexible-assembly-integration-freecad-required) | FH1 tests the selected backend in the host; FH2 needs H1/H4 and tested rest geometry, not a selected solver. FH2 + H3 + H8 + FL6 + FL7 -> FH3; FH1 + FH3 + FL9 -> FH4. FH4 + H11 -> FH5. |
 | [Physical validation](#flexible-assembly-physical-validation-bench-required) | FV1 can use measured coupons as soon as suitable samples and equipment are available. Join FV1 + FL9 at FV2. Neither FH5 nor the MVP printer check V3 substitutes for FV2 or blocks starting it. |
 
 **Clarify before running these gates:**
 
-- **FL5-FL9:** Put force/moment residual limits in the FL5 oracle; define the
-  local stitch/bond contact exclusions and penetration limit before FL8.
+- **FL6-FL9:** Define the local stitch/bond contact exclusions and penetration
+  limit before FL8.
   FL7's sliding-ply control can prescribe common curvature without solving
   contact (no dependency back on FL8). For FL9 fix the gusset geometry,
   supports/load, mirror seeds, sections and mesh-comparison tolerance before
@@ -668,7 +668,7 @@ On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For t
 
 ## Flexible assembly logic (no FreeCAD)
 
-**Status:** FL1-FL4 are complete locally. FL5 is the next offline task.
+**Status:** FL1-FL5 are complete locally. FL6 and FL7 are the next offline tasks.
 These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./FLEXIBLE-ASSEMBLY.md), not changes to the existing rigid preview. Take one ID per commit and record its numerical oracle before implementation. None of the FL tasks depends on an FH task, FreeCAD, Part, Qt, a printer, or measured leather. Use synthetic materials and known mesh domains; identify them as such.
 
 **Handoff:** the host supplies validated flat domains, registered bond patches, persistent instance/mark IDs, material choices and user supports. The logic consumes material-space coordinates in mm and returns per-instance deformed positions and named diagnostics. Neither a document object nor a viewport selection belongs in a solver input. Deformed coordinates never become inputs to flat printing.
@@ -694,6 +694,50 @@ These are post-MVP tasks for the [smooth bending design and B1-B6 benchmarks](./
 **FL3 oracle (local):** On the 10 mm right triangle bind `(2,3)` with weights `(0.5,0.2,0.3)`. Subdivide at the edge midpoints and rebind from XY; applying translation `(4,-2,7)` mm to either mesh yields `(6,1,7)` mm within `1e-9`. With two instances of the original mesh, sample distinct deformations and reject a landmark bound to the other instance or the old mesh. On a supplied 10 x 10 mm square ring missing the central `(4,4)`–`(6,6)` mm square, `(5,5)` must be rejected; `(4,5)` is a valid cutout edge point. Reject collinear or clockwise elements, out-of-range indices and a claimed cutout edge that is not a mesh boundary. Face and instance identity are explicit; no FreeCAD topology is evaluated.
 
 **FL4 oracle (local):** In an optional real backend, prescribe the affine maps `(X,Y) -> (0,Y,-X)` and `(X,Y) -> (1.1 X,Y,0)` on a unit-square planar mesh. Expect Green strain `(G11,G22,G12)=(0,0,0)` and `(0.105,0,0)` respectively within `1e-10`, with principal stretches `(1,1)` and `(1.10,1)` within `1e-10`. A rigidly rotated flat patch must also remain flat in the backend's bending measure: the area RMS of each curvature-change component must be at most `1e-10 mm^-1` (including inter-element contributions, if applicable). For the contact candidate move one of two congruent triangles from `z=2` to `z=-2` mm past the other at `z=0`; both endpoints are clear at 1.5 mm minimum separation, but the swept step is not. Motion away from the stationary triangle to `z=3` is clear. The shell checks below are separate from these affine and contact checks. An import, affine field evaluation, contact query, or upstream example with different supports is not evidence that the full gate passes.
+
+**FL5 oracle (local; real NGSolve/SciPy):** Use a 10 x 10 mm square and
+its center vertex, meshed as four triangles. Run two unloaded copies in one
+solve, one in a translated/rotated frame and one seeded with a 0.1 mm center
+lift. With no physical support, both must return to their posed rest
+vertices within `1e-6 mm`, have sampled absolute principal Green strain
+below `1e-7`, and report no support reactions. A connected, unjoined panel
+gets exactly a six-mode coordinate gauge; this is not physical support.
+
+Fix the four corners' XYZ positions on one copy; leave its center and all
+directors free. Use `0.002 kg/mm²` and gravity `(0,0,-9.81) m/s²`. The
+area gives `0.2 kg`, so the sum of world reactions must be `(0,0,1.962) N`
+within `1e-6 N` (also with a tilted placement). Verify fixed vertices
+within `1e-9 mm`, a downward center displacement, and final load fraction
+1 after three increments. Require per-instance equilibrium residuals
+at most `1e-8 N` on displacement DOFs and `1e-8 N mm` on dimensionless
+director DOFs, with constraint gaps at most `1e-9 mm`. With the same load
+and zero Newton iterations, require *unconverged* with the named panel,
+its force residual above tolerance and only the first third of the target
+load applied to the residual. With gravity, reject an unsupported panel,
+collinear-only support, or missing mass per area, naming the instance.
+This task accepts fixed-position vertex supports, not fixed directors or
+stitch/glue laws; those join constraints are FL6/FL7.
+
+**FL5 result:** The [equilibrium solver](../freecad/leatherworking/core/flex_equilibrium.py)
+assembled cubic triangular director shells and point-position constraints
+into one sparse Newton system per load increment. The free-panel gauge
+constrains three directions at one vertex, two at the next and one at a
+third; it adds no physical reactions. An optional local-Z seed leaves these
+gauge vertices (or physical supports) unchanged. Strain is sampled at three
+interior points per triangle, not a certified maximum. A failed step returns
+the last iterate and the attempted load fraction, not an accepted fit.
+
+The [FL5 acceptance tests](../tests/test_flex_equilibrium.py) passed locally
+with NGSolve 6.2.2608 and SciPy 1.18.1. The horizontal and tilted fixtures
+both reacted with 1.962 N upward. Across those fixtures the maximum
+displacement residual was `2.53e-11 N`, the maximum director residual
+`8.47e-12 N mm`, and the largest support gap `6.15e-21 mm`. Both free
+instances recovered their posed rest shape, and zero iterations reported
+the loaded instance as unconverged. The baseline ran 133 tests with four
+optional skips. The targeted real-backend run passed seven tests including
+FL4 affine and standalone contact regressions; the long FL4 coupon was not
+re-run because its shell field expression was moved unchanged. Stitching,
+bonding, contact and host use remain unverified.
 
 #### FL4 shell benchmark procedure
 
@@ -822,4 +866,4 @@ meshes and chart changes for directors near `-Z` have not been verified.
 No optional package is imported on normal workbench startup. Check the
 target host ABI and packaging separately in FH1.
 
-**Next by machine:** Offline, start FL5 with the selected backend. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
+**Next by machine:** Offline, start FL6 with the selected backend; FL7 is independently ready. On the FreeCAD machine start H0 and follow the MVP host dependencies; FH1 remains open. V3 still requires a printer; FV1/FV2 require leather samples. Until physical validation, describe flexible results only as a qualitative preview.
