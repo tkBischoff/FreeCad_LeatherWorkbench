@@ -946,6 +946,22 @@ equality of the original piece-local outlines, punches and mapped tile
 geometry before and after the solves and a material change. No FreeCAD
 or printer check is part of FL9.
 
+**FL9-R1 oracle (local; real NGSolve):** On the coarse 200/200 mm control
+mesh prescribe the polynomial local displacement `u_z = x(50-x)(200-x)/(625*175) mm`
+on the front wall, where `x` is the numerical rest coordinate in mm.
+Leave the back wall flat. At the 25, 50 and 75 mm section heights the
+front's `x=25 mm` sample must be 1 mm above its posed rest position
+and 5 mm above the registered chord (tolerance `1e-9 mm`), not the
+approximately 0.068 mm displacement from linear interpolation of the
+mesh vertices. Use the same exact-field samples on both seam lines
+to register the ruler. Keep the existing chord, depth, curvature, flat
+pattern, and convergence criteria; rerun the contact-enabled fixtures.
+
+The fixture requests rest XY points through `ShellPanel.sample_points_xy_mm`.
+`PanelEquilibrium.sample_positions_mm` returns their solved world XYZ positions
+in the same order, in mm. The piecewise-linear preview and contact skin remain
+separate; neither supplies the FL9 ruler.
+
 **FL9 result (acceptance open):** Run `python -B -m tests.fl9_acceptance`
 with NGSolve 6.2.2608, SciPy 1.18.1 and IPC Toolkit 1.6.2. The
 [fixture runner](../tests/fl9_acceptance.py) exits nonzero if any case
@@ -970,7 +986,19 @@ geometry were unchanged for every run. The ordinary Python suite ran
 139 tests with eight optional skips, including successful independent
 FL9 ruler and fixture geometry checks among the tests that ran.
 
-The coarse control stalled at `1.43e-7 mm` positive inter-panel
+**FL9-R1 result (acceptance still open):** The cubic ruler test measured
+5 mm registered depth as expected. The ordinary suite passed (140 tests,
+nine optional skips). With the pinned backends, 158 tests passed
+without rerunning the unchanged long FL4 coupon. The full FL9 runner
+still rejected all 13 solves: both refined symmetric controls closed
+their seams to below `8e-11 mm` but exhausted the equilibrium iteration
+budget. Both coarse controls improved from `1.009 mm` to `0.255 mm`,
+still above the `0.1 mm` fixture limit. Sleeve gaps were `2.78–9.87 mm`;
+bag gaps were `22.12–32.30 mm`. No last iterate had sampled penetration,
+and flat outlines, punches and tile geometry stayed unchanged. Do not
+use these last iterates for depth or curvature comparisons.
+
+Before FL8-R1 the coarse control stalled at `1.43e-7 mm` positive inter-panel
 clearance. CCD rejected 208 of 236 trial steps. As a minimal seam
 diagnostic, use two 1 mm skins joined along `x=0` at `y=0,25,50 mm`.
 On the first skin use triangle `((0,0),(1,25),(0,25))`; on the second
@@ -980,8 +1008,10 @@ the whole triangles lie in different consecutive seam collars. This
 shows a contact-policy limitation at shared punches, not proof that
 correcting it alone will converge the bag. A diagnostic run without
 contact still exhausted the Newton budget on the coarse fixtures.
-Resolve compatible local seam closure without masking remote collisions,
-then rerun FL9. FH4 and FV2 still depend on passing FL9.
+FL8-R1 fixes that shared-punch diagnostic without suppressing the
+off-collar collision control. The remaining equilibrium convergence
+blocker must be resolved without weakening contact or acceptance limits.
+FH4 and FV2 still depend on passing FL9.
 
 **FL6 result:** The [stitch binding](../freecad/leatherworking/core/flex_stitches.py)
 keeps the validated U3 order, binds on each rest mesh, and samples the actual

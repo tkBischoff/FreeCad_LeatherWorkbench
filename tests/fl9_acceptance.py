@@ -5,9 +5,9 @@ import math
 from typing import Literal
 
 from freecad.leatherworking.core.flex_contact import ContactSettings
-from freecad.leatherworking.core.flex_equilibrium import ShellPanel, solve_shell_equilibrium
+from freecad.leatherworking.core.flex_equilibrium import PanelEquilibrium, ShellPanel, solve_shell_equilibrium
 from freecad.leatherworking.core.flex_material import EstimatedMaterial
-from freecad.leatherworking.core.flex_mesh import DeformedPanel, MeshedPanel, RestMesh
+from freecad.leatherworking.core.flex_mesh import MeshedPanel, RestMesh
 from freecad.leatherworking.core.flex_stitches import StitchSeam
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import PatternInstance, PatternMetadata, PatternPiece, StitchRow
@@ -53,6 +53,11 @@ def _path(*points):
     return Path(tuple(Line(a, b) for a, b in zip(points, points[1:])))
 
 
+def _section_points(width):
+    return ((0, 0), (width, 0), (0, _HEIGHT), (width, _HEIGHT),
+            *((width * i / 8, y) for y in _STATIONS for i in range(9)))
+
+
 def _wall(name, width, hand, divisions, step):
     outline = _path((0, 0), (width, 0), (width, _HEIGHT), (0, _HEIGHT), (0, 0))
     rows = (StitchRow("left", _path((0, 0), (0, _HEIGHT)), pitch=25),
@@ -69,7 +74,8 @@ def _wall(name, width, hand, divisions, step):
     panel = MeshedPanel(PatternInstance(name, name), RestMesh(vertices, triangles, "grain"))
     pose = RigidTransform(Frame((-width / 2, 0, hand * 4), (1, 0, 0), (0, 0, 1)))
     seed = tuple(hand * 80 * x * (width - x) / width**2 for x, _ in vertices)
-    shell = ShellPanel(panel, _MATERIAL.stiffness(_THICKNESS), 100, pose=pose, seed_z_mm=seed, thickness_mm=_THICKNESS)
+    shell = ShellPanel(panel, _MATERIAL.stiffness(_THICKNESS), 100, pose=pose, seed_z_mm=seed,
+                       thickness_mm=_THICKNESS, sample_points_xy_mm=_section_points(width))
     return piece, shell
 
 
@@ -140,22 +146,18 @@ def make_fixture(kind: Literal["control", "sleeve", "bag"], hand: Literal[-1, 1]
     return Fixture(pieces, shells, seams)
 
 
-def _sections(panels: dict[str, DeformedPanel]):
-    walls = ((panels["back"], 200), (panels["front"], max(x for x, _ in panels["front"].panel.mesh.vertices)))
-
-    def point(shape, x, y):
-        return shape.sample(shape.panel.bind("section", (x, y)))
-
-    def edge(y, side):
-        return _mean(*(point(shape, width * side, y) for shape, width in walls))
-
-    upward = _minus(_mean(edge(100, 0), edge(100, 1)), _mean(edge(0, 0), edge(0, 1)))
+def _sections(panels: tuple[PanelEquilibrium, ...]):
+    by_name = {p.shape.panel.instance.instance_id: p.sample_positions_mm for p in panels}
+    back, front = by_name["back"], by_name["front"]
+    ends = tuple(_mean(a, b) for a, b in zip(back[:4], front[:4], strict=True))
+    lower_left, lower_right, upper_left, upper_right = ends
+    upward = _minus(_mean(upper_left, upper_right), _mean(lower_left, lower_right))
     sections = []
-    for y in _STATIONS:
-        left, right = edge(y, 0), edge(y, 1)
-        sections.append(tuple(measure_profile(left, right, upward,
-                                              tuple(point(shape, width * i / 8, y) for i in range(9)))
-                              for shape, width in walls))
+    for i in range(len(_STATIONS)):
+        start = 4 + 9 * i
+        profiles = back[start:start+9], front[start:start+9]
+        left, right = (_mean(*(row[j] for row in profiles)) for j in (0, 8))
+        sections.append(tuple(measure_profile(left, right, upward, row) for row in profiles))
     return tuple(sections)
 
 
@@ -196,7 +198,7 @@ def main():
                         clearance, first, second = nearest
                         print(f"    closest: {first} / {second}: {clearance:.6g} mm clearance", flush=True)
                     if accepted:
-                        sections = _sections({p.shape.panel.instance.instance_id: p.shape for p in result.panels})
+                        sections = _sections(result.panels)
                         if label == "nominal":
                             profiles[refined, hand] = sections
                         for y, section in zip(_STATIONS, sections, strict=True):

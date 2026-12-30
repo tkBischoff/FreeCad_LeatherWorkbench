@@ -9,6 +9,7 @@ from .flex_bonds import GlueBondResult, GlueCellResult, GlueSampleResult, Regist
 from .flex_contact import ContactPairResult, ContactSettings, _ShellContact
 from .flex_material import ShellStiffness
 from .flex_mesh import DeformedPanel, MeshedPanel
+from .paths import Point
 from .flex_stitches import (
     StitchPairResult, StitchSeam, StitchSeamResult, _bind_seams, _CollapsedShellFace, _ShellPoint,
 )
@@ -34,6 +35,7 @@ class ShellPanel:
     fixed_vertices: tuple[int, ...] = ()
     seed_z_mm: tuple[float, ...] = ()
     thickness_mm: float | None = None
+    sample_points_xy_mm: tuple[Point, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ class PanelEquilibrium:
     constraint_gap_mm: float
     sampled_peak_green_strain: float
     reactions: tuple[SupportReaction, ...]
+    sample_positions_mm: tuple[Vector3, ...] = ()  # World XYZ in the requested rest-point order.
 
 
 @dataclass(frozen=True)
@@ -142,7 +145,9 @@ def _layout(shell: ShellPanel, loaded: bool, gauge: bool):
     if seed and any(seed[i] != 0 for i in zero_seed):
         raise ValueError(f"{instance}: seed must leave fixed or gauge vertices unchanged")
     boundary = tuple(edge for edge, sharing in incident.items() if len(sharing) == 1)
-    return boundary, (a, b, c, nx, ny) if gauge else None
+    samples = tuple(shell.panel.bind(f"shell sample {i}", point)
+                    for i, point in enumerate(shell.sample_points_xy_mm, 1))
+    return boundary, (a, b, c, nx, ny) if gauge else None, samples
 
 
 class _PanelSystem:
@@ -152,7 +157,7 @@ class _PanelSystem:
 
         self.shell = shell
         vertices, triangles = shell.panel.mesh.vertices, shell.panel.mesh.triangles
-        boundary, gauge = layout
+        boundary, gauge, samples = layout
         raw = netgen.Mesh(dim=2)
         raw.Add(netgen.FaceDescriptor(surfnr=1, domin=1, bc=1))
         points = [raw.Add(netgen.MeshPoint(netgen.Pnt(x, y, 0))) for x, y in vertices]
@@ -206,6 +211,7 @@ class _PanelSystem:
                 linear.vec[index] = z
             self.solution.components[0].Set(ng.CF((0, 0, linear)))
         self.multipliers = np.zeros(len(rows))
+        self.samples = tuple(_ShellPoint(ng, self, landmark, 0) for landmark in samples)
 
     def errors(self):
         self.form.Apply(self.solution.vec, self.residual)
@@ -244,7 +250,8 @@ class _PanelSystem:
                 x, y = (sum(w * p[j] for w, p in zip(weights, (a, b, c), strict=True)) for j in (0, 1))
                 g11, g12, _, g22 = strain(self.mesh(x, y))
                 peak = max(peak, abs(g11 + g22) / 2 + math.hypot((g11 - g22) / 2, g12))
-        return PanelEquilibrium(shape, *norms, peak, reactions)
+        positions = tuple(tuple(map(float, sample.evaluate()[0])) for sample in self.samples)
+        return PanelEquilibrium(shape, *norms, peak, reactions, positions)
 
 
 def _gauges(panels, joins, loaded):
