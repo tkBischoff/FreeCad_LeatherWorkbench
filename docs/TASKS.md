@@ -104,6 +104,19 @@ All checks are **Local**. Use explicit identifiers and millimetre dimensions; fa
 | Empty/whitespace IDs or names, or the same mark ID reused by a row and a fold on one piece | Reject and identify the invalid field or duplicate ID. Distinct pieces may reuse a mark ID because it is scoped to the piece. |
 | Invalid face, non-boolean mirror flag, nonpositive or non-integer quantity, nonpositive or nonfinite thickness, invalid stitch pitch or insets exceeding path length | Reject rather than producing a misleading piece or stitch row. |
 
+### L7 test oracle
+
+**Status: complete.** The four L7 cases in [test_transforms.py](../tests/test_transforms.py) passed locally on Python 3.14 and 3.15. FreeCAD placement conversion and preview integration are not part of L7.
+
+All checks are **Local**. Use an absolute tolerance of 0.000000001 for coordinates in millimetres and for unitless directions. Frame X follows the supplied direction projected onto the plane perpendicular to the normal; frame Z follows the normal.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Frame origin `(10,20,30)`, direction `(0,2,1)`, normal `(0,0,3)` | Removing the normal component gives local X along world `+Y`. Right-handedness gives local Y along world `-X`. Mapping point `(2,3,4)` gives `(7,22,34)`; mapping the same direction gives `(-3,2,4)` without translation. |
+| Map from standard axes at `(2,3,1)` to that rotated frame | The source origin maps to `(10,20,30)`; `(4,6,5)` maps to `(7,22,34)`. Its distance from the origin remains `sqrt(29)` and applying the inverse recovers `(4,6,5)`. |
+| Apply the rotated frame at `(10,20,30)`, then translate by `(5,-2,1)` | The composition sends `(2,3,4)` to `(12,20,35)`. Reversing the application order instead gives `(9,27,35)`. |
+| Nonfinite origin/direction/normal, a zero axis, or parallel or antiparallel direction and normal | Frame construction raises `ValueError` rather than producing a degenerate basis. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
@@ -133,4 +146,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Start now:** L1–L6 are complete. L7 (rigid transforms) is next; L8–L10 can proceed once L7 is done. Write a test oracle for each before implementation. H0 is still the first FreeCAD handoff and can run independently of the remaining local work. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Start now:** L1–L7 are complete. L8 (straight seam alignment), L9 (straight fold transforms), and L10 (flat face alignment) can proceed independently. Write a test oracle for each before implementation. H0 is still the first FreeCAD handoff and can run independently of the remaining local work. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
