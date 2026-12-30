@@ -144,6 +144,18 @@ All checks are **Local**. Compare positions and distances within 0.000000001 mm.
 | First fold `+pi/2` about `+X` at the origin; second fold `+pi/2` about the carried-forward hinge `(0,0,2)` to `(4,0,2)` | Source points `(1,3,0)` and `(3,3,0)` first reach `(1,0,3)` and `(3,0,3)`, then `(1,-1,2)` and `(3,-1,2)`. The points remain 2 mm apart and the source geometry is unchanged. |
 | Zero angle, identical or nonfinite hinge endpoints, or a nonfinite angle | Zero angle leaves points unchanged. Invalid hinges and nonfinite angles raise `ValueError`. |
 
+### L10 test oracle
+
+**Status: complete.** The three L10 cases in [test_face_alignment.py](../tests/test_face_alignment.py) passed locally on Python 3.14 and 3.15. Applying the transform in FreeCAD and checking glue overlap remain H5 and H8 respectively.
+
+All checks are **Local**. Compare positions in millimetres and direction components within 0.000000001. The moving reference direction aligns with the fixed reference direction, while the moving outward normal opposes the fixed outward normal. Positive spacing is measured along the fixed outward normal, from the fixed anchor to the placed moving anchor.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Standard XY face frames with `+X` reference directions and `+Z` outward normals; fixed anchor `(10,20,30)` and moving anchor `(2,3,4)` | At zero spacing the moving anchor maps to `(10,20,30)`. Moving `+X` remains `+X`, moving `+Z` becomes `-Z`, and moving `+Y` becomes `-Y` to keep the result a rotation rather than a reflection. |
+| Same moving frame, but fixed frame at `(10,20,30)` with reference direction `+Z` and outward normal `+X`; spacing `2.5` mm | The moving anchor lands at `(12.5,20,30)`. Moving `+X`, `+Y`, and `+Z` map to `+Z`, `+Y`, and `-X` respectively. Moving point `(3,5,7)`, offset by `(1,2,3)` from its anchor, lands at `(9.5,22,31)`. |
+| Negative or nonfinite spacing | Reject with `ValueError`. Invalid anchors, zero axes, and parallel direction/normal cannot construct a face frame; see the L7 frame checks. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
@@ -173,4 +185,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Start now:** L1–L9 are complete. L10 (flat face alignment) is next; write its test oracle before implementation. H0 is still the first FreeCAD handoff and can run independently of the remaining local work. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Next in the backlog:** L1–L10 are complete. H0 is the first FreeCAD handoff; it needs the target host to verify add-on discovery and the shipped Qt APIs. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.

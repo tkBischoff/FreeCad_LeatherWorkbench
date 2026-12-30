@@ -136,3 +136,17 @@ class RigidTransform:
         x, y, z = frame.x_axis, frame.y_axis, frame.z_axis
         origin = (-_dot(x, frame.origin), -_dot(y, frame.origin), -_dot(z, frame.origin))
         return RigidTransform(Frame(origin, (x[0], y[0], z[0]), (x[2], y[2], z[2])))
+
+
+def align_flat_faces(fixed: Frame, moving: Frame, *, spacing: float = 0) -> RigidTransform:
+    """Align the X reference directions and oppose the outward Z normals.
+
+    Place the moving origin spacing millimetres along the fixed outward
+    normal from the fixed origin. This computes placement, not face overlap.
+    """
+    if not math.isfinite(spacing) or spacing < 0:
+        raise ValueError("Face spacing must be finite and nonnegative")
+    nx, ny, nz = fixed.z_axis
+    anchor = _add(fixed.origin, (spacing * nx, spacing * ny, spacing * nz))
+    target = Frame(anchor, fixed.x_axis, (-nx, -ny, -nz))
+    return RigidTransform.between(moving, target)
