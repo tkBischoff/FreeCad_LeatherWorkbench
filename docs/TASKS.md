@@ -555,6 +555,13 @@ These are the decisions behind the [planned commands and panels](./INTERFACE-PLA
 
 **U6 implemented locally:** `bind_glue_joint` accepts saved instance/definition picks as `PatternInstance` values and returns the resolved current identities and mate. `test_glue_binding_preserves_selected_lining_and_revalidates_its_links` passed in the 117-test local suite.
 
+### Local regression U3-U6-R1: reject joins to the same instance
+
+- **Local:** Pick the same pocket instance on both sides of an otherwise valid 12 mm seam, or pick the same shell instance as both source and target of a valid whole-face glue joint. Expect an error naming the join, the offending side and the repeated instance ID. Pick a second instance of the same definition instead: the seam still has five pairs at 3 mm pitch, and the glue binding identifies the two different instances.
+- **FreeCAD, open:** H3 and H8 must display these errors before saving a join.
+
+**Status:** Complete locally; both self-join regressions failed before the fix and passed in the 119-test suite.
+
 ### What the FreeCAD implementer should plug in
 
 **All rows below: implement on the FreeCAD machine (No for offline implementation in this split).** Each H ID remains a separate task with its original acceptance checks below. The U IDs in this table are additional prerequisites for the corresponding host action; the L IDs are reusable logic, not new work.

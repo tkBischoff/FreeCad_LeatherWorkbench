@@ -298,7 +298,7 @@ def preview_seam(
     if type(proposal.reverse_second) is not bool:
         raise SeamReferenceError(f"{seam_id}: Side B reversal must be a boolean")
 
-    def resolve(pick: SeamPick, label: str) -> tuple[ResolvedRowSpan | SeamSpan, AlignmentMark | None]:
+    def resolve(pick: SeamPick, label: str) -> tuple[str, ResolvedRowSpan | SeamSpan, AlignmentMark | None]:
         context = f"{seam_id}, Side {label}"
         saved = pick.span
         ref: SeamRowReference | SeamPathReference
@@ -320,10 +320,12 @@ def preview_seam(
                 [item for item in piece.alignment_marks if item.mark_id == pick.registration_id],
                 context, f"registration mark {pick.registration_id!r}",
             )
-        return span, mark
+        return ref.instance_id, span, mark
 
-    a, mark_a = resolve(proposal.side_a, "A")
-    b, mark_b = resolve(proposal.side_b, "B")
+    instance_a, a, mark_a = resolve(proposal.side_a, "A")
+    instance_b, b, mark_b = resolve(proposal.side_b, "B")
+    if instance_a == instance_b:
+        raise SeamReferenceError(f"{seam_id}, Side B: instance {instance_b!r} is already picked on Side A")
     if (mark_a is None) != (mark_b is None):
         raise SeamReferenceError(f"{seam_id}, Side {'A' if mark_a is None else 'B'}: select a registration mark")
 

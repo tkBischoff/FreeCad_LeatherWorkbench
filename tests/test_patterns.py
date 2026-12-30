@@ -51,6 +51,19 @@ class PatternTests(unittest.TestCase):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, f"liner-bond.*{message}"):
                 bind_glue_joint(joint, source, b, instances, pieces)
 
+    def test_glue_binding_requires_distinct_instance_ids_not_distinct_definitions(self):
+        outline = rectangle(0, 0, 10, 10)
+        zone = GlueZone("adhesive", rectangle(1, 1, 8, 8), "flesh")
+        shell = PatternPiece(PatternMetadata("shell", "Shell", "grain", 2), outline, glue_zones=(zone,))
+        first = PatternInstance("outer", "shell")
+        second = PatternInstance("inner", "shell")
+        joint = GlueJoint("liner-bond", "adhesive", "flesh", "grain")
+
+        with self.assertRaisesRegex(ValueError, "liner-bond, target.*'outer'.*source"):
+            bind_glue_joint(joint, first, replace(first), (first, second), (shell,))
+        bound = bind_glue_joint(joint, first, second, (first, second), (shell,))
+        self.assertEqual((bound.source, bound.target), (first, second))
+
     def test_row_edit_previews_punches_without_touching_original_or_sibling(self):
         outline = rectangle(0, 0, 12, 6)
         path = Path((Line((0, 1), (12, 1)),))
@@ -498,6 +511,8 @@ class SeamReferenceTests(unittest.TestCase):
             self.assertIsNone(result.registration)
         with self.assertRaisesRegex(SeamReferenceError, "pocket-seam, Side B.*missing instance 'pocket-2'"):
             preview_seam(result.proposal, (self.front, pocket_1), (pocket,))
+        with self.assertRaisesRegex(SeamReferenceError, "pocket-seam, Side B.*'front'.*Side A"):
+            preview_seam(replace(proposal, side_b=a), instances, (pocket,))
         registered = replace(proposal, side_a=replace(a, registration_id="near"),
                              side_b=replace(b, registration_id="far"))
         with self.assertRaisesRegex(SeamReferenceError, "Side A.*pair 2.*Side B.*pair 4"):

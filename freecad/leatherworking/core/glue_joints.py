@@ -74,6 +74,8 @@ def bind_glue_joint(
 
     source_instance, source_piece = resolve(source, "source")
     target_instance, target_piece = resolve(target, "target")
+    if source_instance.instance_id == target_instance.instance_id:
+        raise ValueError(f"{joint.joint_id}, target: instance {target_instance.instance_id!r} is already the source")
     return BoundGlueJoint(source_instance, target_instance, resolve_glue_joint(joint, source_piece, target_piece))
 
 
