@@ -56,6 +56,21 @@ class TileLayoutTests(unittest.TestCase):
         self.assertRect(grid.tiles[0].source_clip, (0, 0, 210, 100))
         self.assertRect(grid.tiles[1].source_clip, (210, 0, 420, 100))
 
+    def test_exact_decimal_overlap_does_not_create_a_redundant_column(self):
+        margins = Insets(10, 10, 10, 10)
+        guides = Insets(6, 6, 6, 14)
+        for paper, width, count in ((PaperSize.A4, 681.7, 4), (PaperSize.LETTER, 879.1, 5)):
+            for excess in (0, 0.000001):
+                with self.subTest(paper=paper, excess=excess):
+                    edge = width + excess
+                    grid = layout_tiles(
+                        Rect(0, 0, edge, 40), paper, margins=margins, guides=guides, overlap=10.1,
+                    )
+                    self.assertEqual(len(grid.tiles), count + bool(excess))
+                    last, preceding = grid.tiles[-1].source_clip, grid.tiles[-2].source_clip
+                    self.assertEqual(last.x_max, edge)
+                    self.assertAlmostEqual(preceding.x_max - last.x_min, 10.1, delta=1e-9)
+
     def test_invalid_source_bounds(self):
         for bounds in (
             (0, 0, 0, 5), (0, 4, 5, 0), (0, 0, math.inf, 5), (math.nan, 0, 5, 5),

@@ -130,8 +130,13 @@ def _axis_clips(
 ) -> list[tuple[float, float]]:
     clips: list[tuple[float, float]] = []
     start = end = lower
+    advance = extent - overlap
     while end < upper:
-        next_end = min(start + extent, upper)
+        travel = len(clips) * advance
+        # Anchor the grid to the source edge so rounding does not accumulate per tile.
+        nominal_end = math.fsum((lower, travel, extent))
+        roundoff = min(1e-9, 2 * max(math.ulp(lower), math.ulp(travel), math.ulp(extent), math.ulp(upper)))
+        next_end = upper if upper - nominal_end <= roundoff else nominal_end
         if next_end <= end:
             raise ValueError("Tile advance is too small to represent at the source coordinates")
         clips.append((start, next_end))

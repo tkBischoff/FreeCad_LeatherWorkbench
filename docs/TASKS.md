@@ -484,6 +484,13 @@ All acceptance examples below are **Local** and use the tolerances above unless 
 
 **Stop at the host boundary.** These tasks can verify decisions made from known geometry or supplied measurements. They cannot establish that a sketch recomputes correctly, that a glue overlap accounts for a real cutout, that a PDF is vector and to scale, or that a taped pattern fits in leather. Keep those gates below rather than building local substitutes for them.
 
+### Local regression L4-R1: exact decimal tile fits
+
+- **Local:** With default print margins and guides and 10.1 mm overlap, a 681.7 x 40 mm A4 piece fits four columns (`178 + 3 × 167.9`); an 879.1 x 40 mm Letter piece fits five (`183.9 + 4 × 173.8`). Verify the column counts exactly, the final source edge equals the piece edge and the last two columns overlap by 10.1 mm within `1e-9` mm. Adding 0.000001 mm to either width must produce another column.
+- **FreeCAD and printer, open:** H9 and V3 still verify actual PDF scale and printed joins.
+
+**Status:** Complete locally; the A4 and Letter regression failed before the fix and passed in the 118-test suite.
+
 ## Interface logic tasks (no FreeCAD required)
 
 These are the decisions behind the [planned commands and panels](./INTERFACE-PLAN.md), not another implementation of L1-L39. Completion evidence is recorded below each oracle. None depends on H0. For each task, record its oracle before coding, implement only that ID, run the README unittest command and commit the tested contract. Compare IDs, counts and ordering exactly; use `1e-9` mm for the numerical examples unless a different tolerance is specified.
