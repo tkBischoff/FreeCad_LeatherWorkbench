@@ -10,7 +10,7 @@ from freecad.leatherworking.core.patterns import (
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.seam_references import (
-    SeamReferenceError, SeamRowReference, resolve_seam_rows,
+    SavedSeamSpan, SeamReferenceError, SeamRowReference, pair_saved_seam, resolve_seam_rows,
 )
 from freecad.leatherworking.core.tile_layout import PaperSize
 
@@ -228,3 +228,32 @@ class SeamReferenceTests(unittest.TestCase):
                 SeamReferenceError, f"pocket-seam.*{message}"
             ):
                 self.resolve(instances, pieces)
+
+    def test_saved_endpoints_remain_fixed_when_rows_change(self):
+        first, second = SavedSeamSpan(self.first, 2, 18), SavedSeamSpan(self.second, 2, 18)
+        instances = self.front, self.rear
+
+        def resize(piece, length, *, pitch=2, start_inset=0):
+            row = StitchRow("edge", Path((Line((0, 0), (length, 0)),)), pitch=pitch, start_inset=start_inset)
+            return replace(piece, stitch_rows=(row,))
+
+        def pair(pocket, back):
+            return pair_saved_seam(
+                "pocket-seam", first, second, instances, (pocket, back),
+                reverse_second=False, tolerance=1e-9,
+            )
+
+        pocket, back = resize(self.pocket, 20), resize(self.back, 20)
+        expected = tuple(((x, 0), (x, 0)) for x in range(2, 19, 2))
+        self.assertEqual(pair(pocket, back), expected)
+        for (a, b), (expected_a, expected_b) in zip(pair(resize(pocket, 22), back), expected, strict=True):
+            self.assertAlmostEqual(math.dist(a, expected_a), 0, delta=1e-9)
+            self.assertAlmostEqual(math.dist(b, expected_b), 0, delta=1e-9)
+        with self.assertRaisesRegex(ValueError, "pocket-seam.*row 'edge'.*18 mm.*outside.*15 mm"):
+            pair(resize(pocket, 15), back)
+        with self.assertRaisesRegex(SeamReferenceError, "pocket-seam.*missing row 'edge'"):
+            pair(replace(pocket, stitch_rows=()), back)
+        with self.assertRaisesRegex(ValueError, "pocket-seam.*piece 'back'.*expected 9 manual stitch marks"):
+            pair(pocket, resize(back, 20, pitch=4, start_inset=2))
+        self.assertEqual(pair(pocket, back), expected)
+        self.assertEqual((first.start, first.end, second.start, second.end), (2, 18, 2, 18))

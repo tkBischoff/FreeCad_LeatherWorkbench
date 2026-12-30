@@ -163,6 +163,12 @@ This is **Local**. Plan a triangular Pocket with corners `(0,0)`, `(20,0)`, `(0,
 
 This is **Local**. Use a horizontal 12 mm row `edge` with ordered distances `(0,2,5,9,12)` mm. Selecting `2` to `9` returns `(2,5,9)` with original one-based punch numbers `(2,3,4)`; selecting `12` to `9` returns `(12,9)` with numbers `(5,4)`. Both references to the 9 mm punch retain row ID `edge` and punch number 4, with source position `(9,0)`. Printing the unchanged piece still yields five punches. Reject a selected endpoint of 8 mm and a zero-length selection rather than snapping or adding a mark. Wrap selection on loops remains L39.
 
+### L28 test oracle: revalidate saved seam spans
+
+**Status: complete locally.** [The resize, mismatch and restoration checks](../tests/test_patterns.py) passed in the 88-test local suite. H3 remains open.
+
+These are **Local** checks, with `1e-9` mm pairing tolerance. Save `2→18` mm on each of two 20 mm horizontal rows at pitch 2 mm. Expect nine pairs at X coordinates `2,4,...,18`. Grow the first path to 22 mm: the pairs and saved distances are unchanged. Shorten it to 15 mm with unchanged IDs: identify the seam, row and 18 mm out-of-range endpoint, distinct from a missing row. Restore the path and the original pairs resolve again. Change only the other row's pitch to 4 mm (with its first punch at 2 mm): both endpoints remain valid but five marks are incompatible with nine, so report the seam and the incompatible row rather than moving any punch.
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

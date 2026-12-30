@@ -3,7 +3,9 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .patterns import PatternInstance, PatternPiece, StitchRow
+from .paths import Point
+from .patterns import PatternInstance, PatternPiece, StitchRow, select_row_punches
+from .stitches import SeamSpan, pair_seam_stitches
 
 
 class SeamReferenceError(ValueError):
@@ -52,6 +54,47 @@ def resolve_seam_rows(
         )
 
     return resolve(first), resolve(second)
+
+
+@dataclass(frozen=True)
+class SavedSeamSpan:
+    """Unadjusted absolute path distances for a saved seam row reference."""
+
+    row: SeamRowReference
+    start: float
+    end: float
+
+
+def pair_saved_seam(
+    seam_id: str,
+    first: SavedSeamSpan,
+    second: SavedSeamSpan,
+    instances: Sequence[PatternInstance],
+    pieces: Sequence[PatternPiece],
+    *,
+    reverse_second: bool,
+    tolerance: float,
+) -> tuple[tuple[Point, Point], ...]:
+    """Revalidate both saved spans against current rows, retaining existing punches."""
+    first_row, second_row = resolve_seam_rows(seam_id, first.row, second.row, instances, pieces)
+
+    def current_span(saved: SavedSeamSpan, row: StitchRow) -> tuple[SeamSpan, tuple[float, ...]]:
+        name = f"piece {saved.row.piece_id!r}, row {row.mark_id!r}"
+        for endpoint in (saved.start, saved.end):
+            if not 0 <= endpoint <= row.path.length:
+                raise ValueError(f"{name}: endpoint {endpoint:g} mm is outside the {row.path.length:g} mm path")
+        punches = select_row_punches(row, start=saved.start, end=saved.end)
+        return SeamSpan(name, row.path, saved.start, saved.end), tuple(punch.distance for punch in punches)
+
+    try:
+        first_span, first_marks = current_span(first, first_row)
+        second_span, second_marks = current_span(second, second_row)
+        return pair_seam_stitches(
+            first_span, second_span, stitch_count=len(first_marks), reverse_second=reverse_second,
+            tolerance=tolerance, first_manual=first_marks, second_manual=second_marks,
+        )
+    except ValueError as error:
+        raise ValueError(f"{seam_id}: {error}") from error
 
 
 def _unique[T](matches: Sequence[T], context: str, description: str) -> T:
