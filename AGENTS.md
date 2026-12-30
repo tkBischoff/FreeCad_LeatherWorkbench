@@ -1,6 +1,6 @@
 # Working on this project
 
-Take one task ID at a time from [TASKS.md](./docs/TASKS.md). Read its prerequisites and the relevant acceptance case in [REQUIREMENTS.md](./docs/REQUIREMENTS.md). Do not implement the next task or add placeholder commands that look functional.
+Take one task ID at a time from [TASKS.md](./docs/TASKS.md). Read its prerequisites and the relevant acceptance case in [REQUIREMENTS.md](./docs/REQUIREMENTS.md). Record the test oracle before writing tests or implementation. Implement, verify, and commit that task separately before moving on to the next task requested. Do not mix tasks or add placeholder commands that look functional.
 
 - Use `freecad/leatherworking/core/` for code that runs in ordinary Python. Keep `FreeCAD`, `FreeCADGui`, `Part`, `Sketcher`, and Qt out of it and out of the add-on's package initializer. Put host adapters beside `core/`, not inside it. Keep GUI commands thin. The lowercase `freecad` directory is FreeCAD's shared namespace; do not add an `__init__.py` at that level.
 - Keep cut patterns authoritative in piece-local XY, with millimetres as the physical unit. Keep pattern data, assembly placements, and page coordinates separate. Preview transforms must never feed back into pattern geometry or influence print scale.

@@ -16,6 +16,14 @@ def sample_stitch_row(
     The far inset limits the row; a leftover distance shorter than the pitch
     does not create another stitch.
     """
+    distances = pitch_distances(path, pitch=pitch, start_inset=start_inset, end_inset=end_inset)
+    return (path.point_at_distance(distance) for distance in distances)
+
+
+def pitch_distances(
+    path: Path, *, pitch: float, start_inset: float = 0, end_inset: float = 0
+) -> Iterator[float]:
+    """Return absolute path distances using the fixed-pitch row policy."""
     if not math.isfinite(pitch) or pitch <= 0:
         raise ValueError("Stitch pitch must be finite and positive")
     if any(not math.isfinite(inset) or inset < 0 for inset in (start_inset, end_inset)):
@@ -24,10 +32,7 @@ def sample_stitch_row(
     if start_inset > limit:
         raise ValueError("Stitch insets must not exceed the path length")
 
-    return (
-        path.point_at_distance(distance)
-        for distance in _stitch_distances(start_inset, limit, pitch)
-    )
+    return _stitch_distances(start_inset, limit, pitch)
 
 
 def _stitch_distances(start: float, limit: float, pitch: float) -> Iterator[float]:

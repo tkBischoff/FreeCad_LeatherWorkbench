@@ -4,7 +4,7 @@ import unittest
 
 from freecad.leatherworking.core.paths import Line, Path
 from freecad.leatherworking.core.patterns import (
-    FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow,
+    FoldLine, GlueZone, PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
 )
 
 
@@ -87,3 +87,23 @@ class PatternTests(unittest.TestCase):
             StitchRow("stitch", path, pitch=0)
         with self.assertRaisesRegex(ValueError, "insets"):
             StitchRow("stitch", path, pitch=2, start_inset=4, end_inset=3)
+
+    def test_explicit_distances_reject_invalid_or_mixed_settings(self):
+        path = Path((Line((0, 0), (6, 0)),))
+        for distances in ((), (0, 1, 1), (0, 2, 1), (-1, 0), (0, 7), (0, math.nan), (0, math.inf)):
+            with self.subTest(distances=distances), self.assertRaisesRegex(ValueError, "edge"):
+                StitchRow("edge", path, explicit_distances=distances)
+        for settings in ({"pitch": 2}, {"start_inset": 1}, {"end_inset": 1}):
+            with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, "edge"):
+                StitchRow("edge", path, explicit_distances=(0, 6), **settings)
+
+    def test_pitch_and_explicit_rows_pair_without_filling_the_remainder(self):
+        path = Path((Line((0, 0), (6, 0)),))
+        pitch_row = StitchRow("fixed-pitch", path, pitch=2.5)
+        explicit_row = StitchRow("authored", path, explicit_distances=(0, 2.5, 5))
+        points = ((0, 0), (2.5, 0), (5, 0))
+        self.assertEqual(tuple(pitch_row.points()), points)
+        self.assertEqual(
+            pair_stitch_rows(pitch_row, explicit_row, reverse_second=False, tolerance=1e-9),
+            tuple((point, point) for point in points),
+        )

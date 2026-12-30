@@ -22,6 +22,18 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 L1 and L4 are independent starting tasks. Keep fixtures in the relevant test modules until they need to be shared. When implementing L1 and L4, document the actual public signatures in those modules so later agents can use them without inventing a second interface.
 
+### L14 test oracle: authoritative punch positions
+
+**Status: complete locally.** [Pattern tests](../tests/test_patterns.py), [tile geometry tests](../tests/test_print_geometry.py), and the [wallet fixture](../tests/test_wallet_workflow.py) passed in the 63-test local suite. H2 and H9 remain open.
+
+All checks are **Local**. Compare coordinates and travel in millimetres within `1e-9`; compare counts and IDs exactly.
+
+| Setup | Expected result and verification |
+|---|---|
+| Put opposite 6 mm lines at `(170,40)`–`(176,40)` in the overlap of a `250×80` mm A4 piece. Assign `(0,1,4,6)` to the rightward row and `(0,2,5,6)` to the leftward row. | As directed, pair 2 mismatches (`1` vs `2` mm travel). Reversing the second correspondence pairs coincident coordinates at `x=(170,171,174,176)`. Subtract each tile translation and assert that the rightward row prints these points in increasing order and the leftward row in decreasing order, both at `y=40`. |
+| Use a 6 mm line with a 2.5 mm pitch, then pair it to a row with authored distances `(0,2.5,5)`. | Verify that both rows retain three points at travel `(0,2.5,5)` and that no punch is added at the cut-off endpoint 6 mm. |
+| Author empty, duplicate, decreasing, negative, past-end or nonfinite distances, or combine explicit distances with pitch or a nonzero inset. | Row construction raises an error naming the row, rather than producing a partial or resampled row. |
+
 ### L1 test oracle
 
 **Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.

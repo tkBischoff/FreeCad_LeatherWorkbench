@@ -3,10 +3,11 @@ import unittest
 
 from freecad.leatherworking.core.assembly import AssemblyJoin, place_assembly
 from freecad.leatherworking.core.paths import Arc, Line, Path
-from freecad.leatherworking.core.patterns import PatternInstance, PatternMetadata, PatternPiece, StitchRow
+from freecad.leatherworking.core.patterns import (
+    PatternInstance, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
+)
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
-from freecad.leatherworking.core.stitches import SeamSpan, pair_seam_stitches
 from freecad.leatherworking.core.tile_layout import PaperSize, Rect
 from freecad.leatherworking.core.transforms import Frame, RigidTransform, align_flat_faces
 
@@ -44,14 +45,6 @@ def wallet_pieces():
         stitch_rows=(stitch_row("back-stitch", 5),),
     )
     return pocket, backing
-
-
-def pair_rows(pocket_row, backing_row):
-    return pair_seam_stitches(
-        SeamSpan(pocket_row.mark_id, pocket_row.path, 0, 270),
-        SeamSpan(backing_row.mark_id, backing_row.path, 0, 270),
-        stitch_count=28, reverse_second=False, tolerance=1e-9,
-    )
 
 
 def preview_wallet(pocket, backing, pairs, spacing):
@@ -98,7 +91,7 @@ class WalletWorkflowTests(unittest.TestCase):
         self.assertCoordinates(pocket_marks[22], (190 - 4 * math.pi, 2))
         self.assertCoordinates(pocket_marks[-1], (188, 70 - 8 * math.pi))
 
-        pairs = pair_rows(pocket_row, back_row)
+        pairs = pair_stitch_rows(pocket_row, back_row, reverse_second=False, tolerance=1e-9)
         preview = preview_wallet(pocket, backing, pairs, 1.5)
         self.assertEqual(preview.unplaced, ())
         self.assertEqual(preview.conflicts, ())
@@ -115,7 +108,9 @@ class WalletWorkflowTests(unittest.TestCase):
 
     def test_stack_spacing_edit_leaves_print_plan_and_geometry_unchanged(self):
         pocket, backing = wallet_pieces()
-        pairs = pair_rows(pocket.stitch_rows[0], backing.stitch_rows[0])
+        pairs = pair_stitch_rows(
+            pocket.stitch_rows[0], backing.stitch_rows[0], reverse_second=False, tolerance=1e-9
+        )
         first = preview_wallet(pocket, backing, pairs, 1.5)
         plan, pages = wallet_print(pocket, backing)
 

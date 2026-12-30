@@ -1,12 +1,12 @@
 """Flat pattern data in piece-local XY, independent of host documents."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 from typing import Literal
 
 from .paths import Line, Path, Point
-from .stitches import sample_stitch_row
+from .stitches import SeamSpan, pair_seam_stitches, pitch_distances
 
 
 Face = Literal["grain", "flesh"]
@@ -51,21 +51,55 @@ class PatternMetadata:
 
 @dataclass(frozen=True)
 class StitchRow:
+    """A named path with either fixed pitch or ordered absolute distances in mm."""
+
     mark_id: str
     path: Path
-    pitch: float
+    pitch: float | None = None
     start_inset: float = 0
     end_inset: float = 0
+    explicit_distances: tuple[float, ...] | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         _require_text(self.mark_id, "mark_id")
-        # The sampler validates settings eagerly without generating any marks.
-        self.points()
+        if self.explicit_distances is None:
+            self.distances()
+            return
+        if self.pitch is not None or self.start_inset != 0 or self.end_inset != 0:
+            raise ValueError(f"{self.mark_id}: explicit distances cannot be combined with pitch or insets")
+        distances = self.explicit_distances
+        if not distances or any(not 0 <= distance <= self.path.length for distance in distances):
+            raise ValueError(f"{self.mark_id}: provide explicit distances within the path length")
+        if any(b <= a for a, b in zip(distances, distances[1:])):
+            raise ValueError(f"{self.mark_id}: explicit distances must be strictly increasing")
 
-    def points(self) -> Iterator[Point]:
-        return sample_stitch_row(
+    def distances(self) -> Iterator[float]:
+        if self.explicit_distances is not None:
+            return iter(self.explicit_distances)
+        if self.pitch is None:
+            raise ValueError(f"{self.mark_id}: provide a pitch or explicit distances")
+        return pitch_distances(
             self.path, pitch=self.pitch, start_inset=self.start_inset, end_inset=self.end_inset
         )
+
+    def points(self) -> Iterator[Point]:
+        return (self.path.point_at_distance(distance) for distance in self.distances())
+
+
+def pair_stitch_rows(
+    first: StitchRow, second: StitchRow, *, reverse_second: bool, tolerance: float,
+) -> tuple[tuple[Point, Point], ...]:
+    """Pair complete rows as authored, with spans from the first to last punch."""
+    first_marks, second_marks = tuple(first.distances()), tuple(second.distances())
+    for row, marks in ((first, first_marks), (second, second_marks)):
+        if len(marks) < 2:
+            raise ValueError(f"{row.mark_id}: seam pairing requires at least two punches")
+    return pair_seam_stitches(
+        SeamSpan(first.mark_id, first.path, first_marks[0], first_marks[-1]),
+        SeamSpan(second.mark_id, second.path, second_marks[0], second_marks[-1]),
+        stitch_count=len(first_marks), reverse_second=reverse_second, tolerance=tolerance,
+        first_manual=first_marks, second_manual=second_marks,
+    )
 
 
 @dataclass(frozen=True)

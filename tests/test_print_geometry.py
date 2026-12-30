@@ -1,8 +1,11 @@
 import math
 import unittest
+from dataclasses import replace
 
 from freecad.leatherworking.core.paths import Arc, Line, Path
-from freecad.leatherworking.core.patterns import FoldLine, GlueZone, PatternMetadata, PatternPiece, StitchRow
+from freecad.leatherworking.core.patterns import (
+    FoldLine, GlueZone, PatternMetadata, PatternPiece, StitchRow, pair_stitch_rows,
+)
 from freecad.leatherworking.core.print_geometry import map_tile_geometry
 from freecad.leatherworking.core.print_plan import PrintPiece, build_print_plan
 from freecad.leatherworking.core.tile_layout import PaperSize, Rect
@@ -79,3 +82,27 @@ class PrintGeometryTests(unittest.TestCase):
         self.assertCoordinates(glue.region.segments[0].start, (186, 218))
         self.assertCoordinates(self.piece.folds[0].line.start, (170, 20))
         self.assertCoordinates(self.piece.glue_zones[0].region.segments[0].start, (170, 25))
+
+    def test_explicit_punches_pair_in_reverse_but_print_in_source_order(self):
+        first = StitchRow(
+            "rightward", Path((Line((170, 40), (176, 40)),)), explicit_distances=(0, 1, 4, 6)
+        )
+        second = StitchRow(
+            "leftward", Path((Line((176, 40), (170, 40)),)), explicit_distances=(0, 2, 5, 6)
+        )
+        expected = ((170, 40), (171, 40), (174, 40), (176, 40))
+        with self.assertRaisesRegex(ValueError, "rightward and leftward: stitch 2"):
+            pair_stitch_rows(first, second, reverse_second=False, tolerance=1e-9)
+        pairs = pair_stitch_rows(first, second, reverse_second=True, tolerance=1e-9)
+        for (a, b), reference in zip(pairs, expected, strict=True):
+            self.assertCoordinates(a, reference)
+            self.assertCoordinates(b, reference)
+
+        piece = replace(self.piece, stitch_rows=(first, second))
+        for tile in self.tiles:
+            dx, dy = tile.translation
+            page = map_tile_geometry(piece, tile)
+            self.assertEqual(tuple(row.mark_id for row in page.stitch_rows), ("rightward", "leftward"))
+            for row, references in zip(page.stitch_rows, (expected, expected[::-1]), strict=True):
+                for (x, y), reference in zip(row.punches, references, strict=True):
+                    self.assertCoordinates((x - dx, y - dy), reference)
