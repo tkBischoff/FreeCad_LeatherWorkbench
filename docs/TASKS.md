@@ -117,6 +117,20 @@ All checks are **Local**. Use an absolute tolerance of 0.000000001 for coordinat
 | Apply the rotated frame at `(10,20,30)`, then translate by `(5,-2,1)` | The composition sends `(2,3,4)` to `(12,20,35)`. Reversing the application order instead gives `(9,27,35)`. |
 | Nonfinite origin/direction/normal, a zero axis, or parallel or antiparallel direction and normal | Frame construction raises `ValueError` rather than producing a degenerate basis. |
 
+### L8 test oracle
+
+**Status: complete.** The five L8 cases in [test_seam_alignment.py](../tests/test_seam_alignment.py) passed locally on Python 3.14 and 3.15. Applying these placements to a FreeCAD assembly remains H5.
+
+All checks are **Local**. Compare coordinates and gaps within 0.000000001 mm. A positive angle rotates the fixed face normal by the right-hand rule about the fixed start-to-end direction. Zero angle aligns the two normals. Reversal swaps which moving endpoint pairs with the fixed start, not the fixed rotation axis.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Fixed span `(10,20,30)` to `(14,20,30)`, normal `+Z`; moving span `(2,3,0)` to `(2,7,0)`, normal `+Z` | At `+pi/2`, start maps to start and end to end; the moving normal maps to `-Y`. The moving point `(1,3,0)`, 1 mm to the left of the moving seam, maps to `(10,20,31)`. At `-pi/2` the normal maps to `+Y` and the point to `(10,20,29)`. |
+| Same two spans with explicit moving reversal at zero angle | Moving end maps to fixed start, moving start maps to fixed end, and the face normal remains `+Z`. |
+| Fixed span 4 mm, moving span 4.125 mm | A length tolerance of `0.125` mm accepts the join; the anchor coincides and the moving far endpoint remains 0.125 mm past the fixed endpoint. A tolerance of `0.0625` mm rejects it. No scaling is applied. |
+| Already placed spans `(0,0,0)` to `(4,0,0)` and `(4,0,2)` to `(0,0,1)` with reversed correspondence | Endpoint gaps in fixed order are `1` and `2` mm. Measuring them does not align or mutate either span. |
+| Identical or nonfinite endpoints, zero or nonperpendicular normal, nonfinite angle, negative or nonfinite length tolerance | Reject with `ValueError`. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
@@ -146,4 +160,4 @@ Work on host-dependent tasks when someone can verify them on a FreeCAD machine. 
 | R1: User documentation and release metadata | V2 | Local | Document installation, sample walkthroughs, print instructions, supported geometry and known preview limits using the verified host results. Add the chosen license, confirmed maintainer and repository URL. Check links and manifest fields without publishing or claiming untested versions. |
 | R2: Clean-install release check | R1, V3 | FreeCAD | Install in a clean profile, run the smoke test and open/export the bundled samples. Verify icon, menu, installer metadata, and the removal/reinstall path. Advertise only tested compatibility and follow the [Addon Manager index review process](https://www.freecad.org/dev/academy/guides/indexed/) if publishing. |
 
-**Start now:** L1–L7 are complete. L8 (straight seam alignment), L9 (straight fold transforms), and L10 (flat face alignment) can proceed independently. Write a test oracle for each before implementation. H0 is still the first FreeCAD handoff and can run independently of the remaining local work. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
+**Start now:** L1–L8 are complete. L9 (straight fold transforms) and L10 (flat face alignment) can proceed independently. Write a test oracle for each before implementation. H0 is still the first FreeCAD handoff and can run independently of the remaining local work. V3 is a separate physical acceptance check, not a local unit test or a proxy for H9.
