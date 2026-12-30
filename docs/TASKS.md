@@ -14,6 +14,21 @@ The [requirements](./REQUIREMENTS.md) define MVP behavior. Each row lists the en
 
 L1 and L4 are independent starting tasks. Keep fixtures in the relevant test modules until they need to be shared. When implementing L1 and L4, document the actual public signatures in those modules so later agents can use them without inventing a second interface.
 
+### L1 test oracle
+
+**Status: complete.** The seven L1 cases in [test_paths.py](../tests/test_paths.py) passed locally on Python 3.14 and 3.15. No FreeCAD check is required for L1.
+
+All checks are **Local**. Use an absolute tolerance of 0.000000001 mm for numerical comparisons; expect `ValueError` for rejected input.
+
+| Setup | Expected result and independent basis |
+|---|---|
+| Directed line from `(3, 4)` to `(0, 0)` | Length `5` by the 3-4-5 triangle; distances `0`, `2.5`, and `5` return the start, `(1.5, 2)`, and the end. |
+| Clockwise quarter arc about `(0, 0)`, radius `5`, start angle `0`, sweep `-pi/2` | Length `5*pi/2`, start `(5, 0)`, end `(0, -5)`; halfway the point is on the downward diagonal, `(5/sqrt(2), -5/sqrt(2))`. |
+| Line from `(9, 0)` to `(5, 0)`, followed by that quarter arc | Length `4 + 5*pi/2`. Distances `3`, `4`, and `4 + 5*pi/4` land at `(6, 0)`, the shared endpoint `(5, 0)`, and the diagonal point above. The total distance returns the arc endpoint. |
+| A full positive turn about `(0, 0)` at radius `5`, with start angle `0` | Length `10*pi`; a quarter of that length reaches `(0, 5)` and the total distance returns to `(5, 0)`. |
+| Coincident line endpoints, nonfinite coordinates or angles, nonpositive radius, zero sweep or sweep greater than one full turn in magnitude | Segment construction fails. An empty path or a path whose segments meet with a 1 mm gap also fails. |
+| Sampling a 5 mm segment or path at `-1`, `6`, `nan`, or `inf` | Sampling fails rather than extrapolating or clamping. Distances `0` and `5` are valid. |
+
 ## FreeCAD integration tasks
 
 Work on host-dependent tasks when someone can verify them on a FreeCAD machine. Start H0 as soon as one is available; local tasks do not depend on it.
