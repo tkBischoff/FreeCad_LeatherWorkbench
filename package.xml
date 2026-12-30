@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>Leatherworking</name>
+  <version>0.1.0-dev</version>
+  <date>2026-12-30</date>
+  <description>Development scaffold for leather patterns, assembly previews, and life-size printing.</description>
+  <content>
+    <workbench>
+      <name>Leatherworking</name>
+      <classname>LeatherworkingWorkbench</classname>
+      <subdirectory>freecad/leatherworking</subdirectory>
+      <icon>resources/icons/leatherworking.svg</icon>
+    </workbench>
+  </content>
+</package>

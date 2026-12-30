@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.FCStdBackup
+*.FCStd[0-9]*
