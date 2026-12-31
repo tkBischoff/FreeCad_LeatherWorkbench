@@ -105,6 +105,17 @@ class ScaffoldTests(unittest.TestCase):
             create_command.Activated()
             self.assertEqual(factory_calls[-1], (app.ActiveDocument, source, "Face2"))
 
+            selected.clear()
+            sketch = SimpleNamespace(
+                Document=app.ActiveDocument,
+                TypeId="Sketcher::SketchObject",
+                Shape=object(),
+            )
+            selected.append(SimpleNamespace(Object=sketch, SubElementNames=["Edge3"]))
+            self.assertTrue(create_command.IsActive())
+            create_command.Activated()
+            self.assertEqual(factory_calls[-1], (app.ActiveDocument, sketch, None))
+
             app.ActiveDocument = object()
             self.assertFalse(create_command.IsActive())
             calls_before_stale_activation = len(factory_calls)

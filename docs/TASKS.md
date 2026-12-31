@@ -659,6 +659,28 @@ Add menu/toolbar/context entries with the H task that delivers each working comm
 | H11: Export command and options | H9, U4 | FreeCAD | Add **Export Pattern PDF**: select named pieces, paper format, margins and destination, and use the configured print plan for tiling. Export one tile set per piece with labels, counts and handedness. Test invalid settings, cancellation, save failure, and a valid flat export despite unresolved assembly. |
 | H10: Glue PDF layer | H7, H11 | FreeCAD | Add a glue visibility option to **Export Pattern PDF** and render optional `GLUE` hatching below stitch and punch graphics. Compare exports with the layer enabled and disabled: cut and punch coordinates must not change. Check grayscale legibility. |
 
+### H1 regression oracle: recreate a pattern from a sketch after deletion
+
+**Setup:** In the H1 command wiring check, make the active-document source a
+`Sketcher::SketchObject`, select it with `Edge3` in `SubElementNames` (the
+selection shape FreeCAD can report after a viewport pick), and invoke Create
+Pattern. Separately, in FreeCAD, create a pattern from a sketch, delete the
+pattern, select an edge of the surviving source sketch, and invoke Create
+Pattern again.
+
+**Expected results and checks:**
+
+| Check | Expected result and verification |
+|---|---|
+| Command availability | Create Pattern is active for the selected sketch edge. |
+| Source scope | Activation passes the sketch object with no subelement to the existing pattern factory, so the complete sketch defines the new pattern. |
+| Delete lifecycle | Deleting the pattern leaves the source sketch available; selecting it again permits a second pattern. |
+
+**Status: local wiring regression added; FreeCAD GUI acceptance open.**
+FreeCADCmd 26.3 verified that deleting a linked pattern document object leaves
+its source sketch in the document. The interactive selection and repeat-create
+check still needs the real GUI.
+
 ### FreeCAD-only interface interactions
 
 Implement these on the target machine with the real selection manager, Tasks panel, model tree and viewport. Each extends an already working command rather than registering an empty one.

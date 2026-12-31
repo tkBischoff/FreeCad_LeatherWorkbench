@@ -82,7 +82,9 @@ def _selected_pattern_source(gui):
         subname = subnames[0] if subnames else None
         type_id = getattr(source, "TypeId", "")
         if type_id == "Sketcher::SketchObject":
-            return (doc, source, None) if subname is None else None
+            # Viewport picks on a sketch commonly arrive as EdgeN selections.
+            # The pattern source is the complete sketch, not that one edge.
+            return doc, source, None
         if not hasattr(source, "Shape"):
             return None
         if subname is not None and not subname.startswith("Face"):
