@@ -642,7 +642,7 @@ Add menu/toolbar/context entries with the H task that delivers each working comm
 
 ## FreeCAD integration tasks
 
-**Implementation environment: FreeCAD required for every H task; none can be completed offline. H0, H1 and H12 are complete; H2-H11, H13 and H14 remain pending.** Continue with H2 or another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
+**Implementation environment: FreeCAD required for H0-H14; none of those host tasks can be completed offline. H0, H1, H2 and H12 are complete; H3-H11, H13 and H14 remain pending.** Continue with another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
 
 | ID | Depends on | Test environment | Deliverable and acceptance |
 |---|---|---|---|
@@ -759,6 +759,40 @@ disabled Create Pattern. Local verification passed with 142 tests and 10
 optional skips.
 
 On the FreeCAD machine, **H0 -> H1 -> H12** is a first usable interaction. For the flat-print workflow, continue from H1 to H2, H9 and H11; U5 and U4 are already available. Record the FreeCAD build and observed results before marking any H task complete; printer measurements belong to V3 instead.
+
+### H2 test oracle: editable manufacturing marks
+
+**Setup:** In FreeCAD 26.3 create a `20 x 10 mm` pattern face. On that face,
+create separate sketches for a line from `(2,2)` to `(18,2)`, a closed square,
+and a radius `2 mm` circle centred at `(10,5)`. Also create a line from
+`(-1,2)` to `(21,2)`, a sketch with two disconnected wires, and a sketch on a
+different support. Create stitch rows by selecting each supported sketch.
+Edit one row, recompute a source sketch, cancel another add/edit, and save and
+reopen the document. Add a fold and registration cross as separate marks.
+
+**Expected results and checks:**
+
+| Check | Expected result and verification |
+|---|---|
+| Sketch path sampling | The 16 mm line with 4 mm pitch has punch centres at distances `0,4,8,12,16 mm` (5 total). The circle with 3 mm pitch has 5 centres at distances `0,3,6,9,12 mm`; no extra punch is snapped to the seam closure. |
+| Accepted geometry | A square and circle each produce one editable row. Each stitch sketch stays linked to its owning pattern and recomputes when edited. The mark keeps its ID and pitch. |
+| Sketch validation | A sketch on another support, with disconnected wires, off-plane geometry, or any wire portion outside the pattern face is rejected with a sketch/piece-specific error. No partial mark is added. Cutouts are outside the allowed face area. |
+| Independent marks | Editing one row leaves sibling rows, fold/registration marks, and the cut face unchanged. The sketch is the authoritative path; no outline offset is applied. |
+| Display and persistence | In monochrome, cut boundary, sketch path, punch dots/cut-hole rings, folds and registration crosses remain distinguishable. Save/reopen preserves links and visibility toggles. |
+| Transaction behavior | Cancel leaves the document untouched; accept creates one undoable edit and undo restores the prior row and sketch link. |
+
+**Status: accepted on FreeCAD 26.3.**
+`FreeCADCmd -v` reports FreeCAD 26.3.0 Revision 49480. The host probe verified
+line, square, and circle paths; expected line and closed-loop pitch counts;
+rejection of outside, cutout-crossing, disconnected, wrong-support, and
+off-plane sketches; and a translated/rotated pattern placement. The placement
+probe reproduced and verified the fix for the containment error reported in
+GUI checks. The user confirmed in the GUI that line, square, and in-face
+circle rows work; disconnected, wrong-support, off-plane, and outside-face
+sketches are rejected without creating a row; edit/recompute, cancel/undo,
+independent marks, visibility, and save/reopen all work. The unit suite passed
+(146 tests, 10 optional skips), `git diff --check` passed, and the pinned
+`pre-commit run --all-files` passed.
 
 ## End-to-end verification and release tasks
 

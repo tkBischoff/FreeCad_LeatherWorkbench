@@ -28,6 +28,14 @@ See the [API field guide](references/api-guide.md) for entry points, official ex
 3. Keep package initialization cheap and independent of the GUI. Put CAD operations in host adapters; keep host-independent calculations importable by ordinary Python. Put document state in typed properties, not widgets or module globals. Resolve icons and UI files from the installed package, not the working directory. Match filename case on Linux.
 4. Implement one real operation. For a workbench, register the workbench at GUI startup; register its commands and attach them to menus/toolbars in `Initialize()` on first activation. Use `IsActive()` for document or selection prerequisites and revalidate inputs on execution. Keep command IDs stable and distinct from translated labels.
 
+## Make new document objects visible
+
+For every new `Part::FeaturePython` type that should appear in the model tree and viewport, initialize its view provider when creating the object. After assigning the model proxy and shape, set `obj.ViewObject.Proxy = 0` to request FreeCAD's standard Part view provider, then apply the intended line/point colors, widths, draw style and visibility. If the object needs custom tree or display behavior, attach a real view-provider proxy instead of the standard one.
+
+Make the view setup survive document restore. Reinitialize it from the document-object restore callback when needed, and keep the view-provider class at an importable stable module path. Guard view-provider access in code that can also run under `FreeCADCmd`, where `ViewObject` may be unavailable.
+
+Verify a visible object in the real GUI: after creation, its tree entry is enabled, its visibility checkbox toggles the expected shape, and its styling remains legible. Save and reopen the document and repeat those checks. A valid `Shape` alone does not prove that the view provider was initialized.
+
 **Example: a read-only command that reports the active document's object count.** This is the GUI entry module only; it assumes the modern package above. In the workbench manifest entry, use `CountWorkbench` for `classname` and the actual package directory for `subdirectory`. Supply a packaged icon when distributing.
 
 ```python

@@ -55,6 +55,16 @@ class ScaffoldTests(unittest.TestCase):
             return created
 
         pattern_module.create_pattern_definition = create_definition
+        mark_module = ModuleType("freecad.leatherworking.pattern_marks")
+        pattern_definition_type = type("PatternDefinition", (), {})
+        supported_pattern = pattern_definition_type()
+
+        def find_sketch_parent(sketch):
+            if getattr(sketch, "AttachmentSupport", None) is supported_pattern:
+                return supported_pattern
+            raise ValueError("sketch is not attached to a pattern")
+
+        mark_module.stitch_sketch_parent = find_sketch_parent
         first_use_module = ModuleType("freecad.leatherworking.first_use")
 
         class ShowTutorialCommand:
@@ -91,6 +101,7 @@ class ScaffoldTests(unittest.TestCase):
                 "FreeCAD": app,
                 "FreeCADGui": gui,
                 "freecad.leatherworking.pattern_feature": pattern_module,
+                "freecad.leatherworking.pattern_marks": mark_module,
                 "freecad.leatherworking.first_use": first_use_module,
             },
         ):
@@ -100,8 +111,42 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(Path(workbench.Icon), icon)
             self.assertTrue(icon.is_file())
             workbench.Initialize()
-            create_id, show_tutorial_id, command_id = menus["Leatherworking"]
+            menu_ids = menus["Leatherworking"]
+            create_id, *middle_ids, command_id = menu_ids
+            h2_ids = middle_ids[:-1]
+            show_tutorial_id = middle_ids[-1]
+            self.assertEqual(
+                h2_ids,
+                [
+                    "Leatherworking_AddStitchRow",
+                    "Leatherworking_AddFoldLine",
+                    "Leatherworking_AddAlignmentMark",
+                    "Leatherworking_EditPatternMark",
+                ],
+            )
+            self.assertEqual(commands[h2_ids[0]].GetResources()["MenuText"], "Add Stitch row")
+            self.assertEqual(commands[h2_ids[1]].GetResources()["MenuText"], "Add Fold line")
+            self.assertEqual(commands[h2_ids[2]].GetResources()["MenuText"], "Add Alignment mark")
+            self.assertEqual(commands[h2_ids[3]].GetResources()["MenuText"], "Edit Pattern Mark")
             self.assertEqual(commands[show_tutorial_id].GetResources()["MenuText"], "Show Tutorial")
+            app.ActiveDocument = SimpleNamespace(Name="doc")
+            supported_pattern.Document = app.ActiveDocument
+            sketch = SimpleNamespace(
+                Document=app.ActiveDocument,
+                TypeId="Sketcher::SketchObject",
+                AttachmentSupport=supported_pattern,
+            )
+            selected.append(SimpleNamespace(Object=sketch, SubElementNames=[]))
+            self.assertTrue(commands[h2_ids[0]].IsActive())
+            selected.clear()
+            unsupported_sketch = SimpleNamespace(
+                Document=app.ActiveDocument,
+                TypeId="Sketcher::SketchObject",
+                AttachmentSupport=None,
+            )
+            selected.append(SimpleNamespace(Object=unsupported_sketch, SubElementNames=[]))
+            self.assertFalse(commands[h2_ids[0]].IsActive())
+            selected.clear()
             create_command = commands[create_id]
             self.assertEqual(create_command.GetResources()["MenuText"], "Create Pattern")
             self.assertFalse(create_command.IsActive())
