@@ -12,11 +12,15 @@ class LeatherworkingWorkbench(Gui.Workbench):
     Icon = str(Path(__file__).parent / "resources" / "icons" / "leatherworking.svg")
 
     def Initialize(self):
+        from .first_use import ShowFirstUseGuideCommand
+
         command = "Leatherworking_InstallationStatus"
         create_pattern = "Leatherworking_CreatePattern"
+        show_tutorial = "Leatherworking_ShowTutorial"
         Gui.addCommand(command, InstallationStatusCommand())
         Gui.addCommand(create_pattern, CreatePatternCommand())
-        self.appendMenu(self.MenuText, [create_pattern, command])
+        Gui.addCommand(show_tutorial, ShowFirstUseGuideCommand(self))
+        self.appendMenu(self.MenuText, [create_pattern, show_tutorial, command])
 
     def Activated(self):
         if getattr(self, "_first_use_controller", None) is None:

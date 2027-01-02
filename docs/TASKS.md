@@ -710,6 +710,38 @@ a second document while a source is selected in the first.
 Check command enablement and active-source forwarding in local wiring tests;
 check the native Tasks panel and document-switch behavior in real FreeCAD.
 
+### H12 follow-up test oracle: nonblocking and dismissible guidance
+
+**Setup:** Activate Leatherworking with an open project and no selected
+source. Open the guide, then use the model tree, viewport and another
+Leatherworking command while the guide remains visible. Select a supported
+source and use **Create Pattern** from the guide. In a separate run, choose
+**Hide this tutorial**, close the project, open it again, and restart FreeCAD
+with the same user profile.
+
+**Expected results and checks:**
+
+| Check | Expected result and verification |
+|---|---|
+| Nonblocking window | The guide is a modeless window and does not occupy FreeCAD's Tasks panel. The model tree, viewport selection and Leatherworking commands remain usable while it is visible. |
+| Create Pattern | The guide button follows the active document selection, forwards the selected source to the existing command, and closing the guide does not close or replace another task panel. |
+| Persistent hide | Choosing **Hide this tutorial** immediately hides the guide and stores a user preference. Closing/reopening the project and restarting FreeCAD with that profile does not show the guide. |
+| Reopen from menu | With the hide preference set and the guide hidden, choose **Show Tutorial** from the Leatherworking menu. The preference is cleared and one visible guide opens for the active document; the action also works after the guide's Create Pattern action dismissed it. |
+| Default behavior | With the preference unset, the guide still appears when a document is active. |
+
+Check preference and controller wiring locally; verify modeless behavior,
+window interaction and project/restart persistence in the real FreeCAD GUI.
+
+**Status: complete on FreeCAD 26.3.**
+The guide uses a modeless widget and a persistent user preference. **Show
+Tutorial** in the Leatherworking menu clears that preference and opens a fresh
+guide after dismissal. The unit suite passed (146 tests, 10 optional skips),
+`git diff --check` and `pre-commit run --all-files` passed with the pinned
+tools in `.venv`, and the Git hook is installed. The maintainer verified all
+six GUI checks on FreeCAD 26.3: nonmodal interaction, continued access to other
+tools, source forwarding, persistent hide across close/reopen and restart,
+menu reopening, and active-document selection tracking.
+
 **Status: complete on FreeCAD 26.3.** Added a first-use panel that explains
 the empty-document state, observes selection and document activation changes,
 and enables its button only for a current-document source. The panel waits for

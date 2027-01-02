@@ -7,8 +7,31 @@ from PySide import QtGui
 from .commands import _selected_pattern_source
 
 
+class ShowFirstUseGuideCommand:
+    """Reopen the first-use guide from the workbench menu."""
+
+    def __init__(self, workbench):
+        self._workbench = workbench
+
+    def GetResources(self):
+        return {"MenuText": "Show Tutorial", "ToolTip": "Show the pattern creation tutorial"}
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        controller = getattr(self._workbench, "_first_use_controller", None)
+        if controller is None:
+            controller = FirstUseGuideController()
+            self._workbench._first_use_controller = controller
+        controller.show()
+
+
 class FirstUseGuideController:
-    """Wait for a document before opening FreeCAD's document-bound task UI."""
+    """Show nonblocking first-use guidance for the active document."""
+
+    _PREFERENCES = "User parameter:BaseApp/Preferences/Mod/Leatherworking"
+    _HIDE_KEY = "HideFirstUseGuide"
 
     def __init__(self):
         self._guide = None
@@ -21,15 +44,29 @@ class FirstUseGuideController:
     def slotActivateDocument(self, *args):
         self._show_if_document_is_open()
 
+    def show(self):
+        App.ParamGet(self._PREFERENCES).SetBool(self._HIDE_KEY, False)
+        if App.ActiveDocument is None:
+            return
+        if self._guide is None or self._guide._closed:
+            self._guide = FirstPatternGuide()
+        else:
+            self._guide.refresh()
+        self._guide.form.show()
+
     def _show_if_document_is_open(self):
-        if self._guide is not None or App.ActiveDocument is None:
+        if (
+            self._guide is not None
+            or App.ActiveDocument is None
+            or App.ParamGet(self._PREFERENCES).GetBool(self._HIDE_KEY, False)
+        ):
             return
         self._guide = FirstPatternGuide()
-        Gui.Control.showDialog(self._guide)
+        self._guide.form.show()
 
 
 class FirstPatternGuide:
-    """Keep the native Tasks panel focused on the current document state."""
+    """Keep selection guidance in a modeless window beside the Tasks panel."""
 
     def __init__(self):
         self.form = QtGui.QWidget()
@@ -39,23 +76,25 @@ class FirstPatternGuide:
         self.message.setWordWrap(True)
         self.create_button = QtGui.QPushButton("Create Pattern")
         self.create_button.clicked.connect(self._create_pattern)
+        self.hide_checkbox = QtGui.QCheckBox("Hide this tutorial")
+        self.hide_checkbox.toggled.connect(self._hide_tutorial)
         layout.addWidget(self.heading)
         layout.addWidget(self.message)
         layout.addWidget(self.create_button)
+        layout.addWidget(self.hide_checkbox)
         layout.addStretch(1)
         self._closed = False
         Gui.Selection.addObserver(self)
         App.addDocumentObserver(self)
         self.refresh()
 
-    def getStandardButtons(self):
-        return QtGui.QDialogButtonBox.NoButton
-
     def refresh(self, *args):
         if self._closed:
             return
         if App.ActiveDocument is None:
-            self.message.setText("Open or create a document, then create a sketch or select planar geometry.")
+            self.message.setText(
+                "Open or create a document, then create a sketch or select planar geometry."
+            )
             self.create_button.setEnabled(False)
         elif _selected_pattern_source(Gui) is None:
             self.message.setText(
@@ -92,17 +131,15 @@ class FirstPatternGuide:
             self.refresh()
             return
         self._detach()
-        Gui.Control.closeDialog()
+        self.form.hide()
         Gui.runCommand("Leatherworking_CreatePattern")
 
-    def clicked(self, button):
-        if button == QtGui.QDialogButtonBox.Close:
-            self._detach()
-
-    def accept(self):
-        self._detach()
-
-    def reject(self):
+    def _hide_tutorial(self, checked):
+        if not checked:
+            return
+        preferences = App.ParamGet(FirstUseGuideController._PREFERENCES)
+        preferences.SetBool(FirstUseGuideController._HIDE_KEY, True)
+        self.form.hide()
         self._detach()
 
     def _detach(self):

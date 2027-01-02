@@ -55,6 +55,16 @@ class ScaffoldTests(unittest.TestCase):
             return created
 
         pattern_module.create_pattern_definition = create_definition
+        first_use_module = ModuleType("freecad.leatherworking.first_use")
+
+        class ShowTutorialCommand:
+            def __init__(self, workbench):
+                self.workbench = workbench
+
+            def GetResources(self):
+                return {"MenuText": "Show Tutorial"}
+
+        first_use_module.ShowFirstUseGuideCommand = ShowTutorialCommand
 
         class Workbench:
             def appendMenu(self, title, command_ids):
@@ -81,6 +91,7 @@ class ScaffoldTests(unittest.TestCase):
                 "FreeCAD": app,
                 "FreeCADGui": gui,
                 "freecad.leatherworking.pattern_feature": pattern_module,
+                "freecad.leatherworking.first_use": first_use_module,
             },
         ):
             importlib.import_module("freecad.leatherworking.init_gui")
@@ -89,7 +100,8 @@ class ScaffoldTests(unittest.TestCase):
             self.assertEqual(Path(workbench.Icon), icon)
             self.assertTrue(icon.is_file())
             workbench.Initialize()
-            create_id, command_id = menus["Leatherworking"]
+            create_id, show_tutorial_id, command_id = menus["Leatherworking"]
+            self.assertEqual(commands[show_tutorial_id].GetResources()["MenuText"], "Show Tutorial")
             create_command = commands[create_id]
             self.assertEqual(create_command.GetResources()["MenuText"], "Create Pattern")
             self.assertFalse(create_command.IsActive())
