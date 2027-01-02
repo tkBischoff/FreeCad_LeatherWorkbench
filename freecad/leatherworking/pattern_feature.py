@@ -120,9 +120,7 @@ def _transform_face(face, matrix, source):
             for edge in wire.Edges:
                 curve = edge.Curve.copy()
                 curve.transform(matrix)
-                transformed_edge = Part.Edge(
-                    curve, edge.FirstParameter, edge.LastParameter
-                )
+                transformed_edge = Part.Edge(curve, edge.FirstParameter, edge.LastParameter)
                 if edge.Orientation == "Reversed":
                     transformed_edge.reverse()
                 transformed_edges.append(transformed_edge)

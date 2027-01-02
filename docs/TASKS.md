@@ -642,7 +642,7 @@ Add menu/toolbar/context entries with the H task that delivers each working comm
 
 ## FreeCAD integration tasks
 
-**Implementation environment: FreeCAD required for H0-H14; none of those host tasks can be completed offline. H0, H1, H2 and H12 are complete; H3-H11, H13 and H14 remain pending.** Continue with another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
+**Implementation environment: FreeCAD required for H0-H14; none of those host tasks can be completed offline. H0, H1, H2 and H12 are complete; H3-H11, H13 and H14 remain pending. H15's documentation, host invocation and required pre-commit checks passed.** Continue with another task whose prerequisites are met on the verified Linux host. The dependencies below include the offline inputs. Use the [command-by-command handoff](#what-the-freecad-implementer-should-plug-in) to find the logic to call, rather than moving those decisions into Qt.
 
 | ID | Depends on | Test environment | Deliverable and acceptance |
 |---|---|---|---|
@@ -658,6 +658,7 @@ Add menu/toolbar/context entries with the H task that delivers each working comm
 | H9: Vector PDF renderer | H0, H2, L12 | FreeCAD | Render the mapped print plan from flat pieces using the shipped Qt binding. Write vector paths and text, convert units once, and clip each tile. Inspect vector output, page sizes, the scale square, a known pattern distance within 0.1 mm and alignment across adjacent tiles on both paper sizes. Test unwritable output and reject invalid print geometry. |
 | H11: Export command and options | H9, U4 | FreeCAD | Add **Export Pattern PDF**: select named pieces, paper format, margins and destination, and use the configured print plan for tiling. Export one tile set per piece with labels, counts and handedness. Test invalid settings, cancellation, save failure, and a valid flat export despite unresolved assembly. |
 | H10: Glue PDF layer | H7, H11 | FreeCAD | Add a glue visibility option to **Export Pattern PDF** and render optional `GLUE` hatching below stitch and punch graphics. Compare exports with the layer enabled and disabled: cut and punch coordinates must not change. Check grayscale legibility. |
+| H15: FreeCADCmd testing skill | None | Documentation + FreeCAD | Document how to run deterministic operation checks with FreeCADCmd, capture failures and host details, and keep GUI-only acceptance open. Verify the documented macro invocation with a real shape assertion in the target FreeCAD build. |
 
 ### H1 regression oracle: recreate a pattern from a sketch after deletion
 
@@ -793,6 +794,34 @@ sketches are rejected without creating a row; edit/recompute, cancel/undo,
 independent marks, visibility, and save/reopen all work. The unit suite passed
 (146 tests, 10 optional skips), `git diff --check` passed, and the pinned
 `pre-commit run --all-files` passed.
+
+### H15 test oracle: FreeCADCmd operation testing skill
+
+**Setup:** Use the installed FreeCADCmd build and a temporary `.FCMacro` that
+creates and recomputes a 10 x 20 x 3 mm box. Run the macro through FreeCADCmd.
+Read the skill as a developer who needs to test a document or geometry
+operation without a GUI.
+
+**Expected results and checks:**
+
+| Check | Expected result and verification |
+|---|---|
+| Invocation | The skill gives a working command form for `FreeCADCmd` and explains how to check the target build and isolate configuration/log files. Run the documented macro form on the temporary box probe. |
+| Observable acceptance | The skill requires explicit assertions and units, and clearly distinguishes a passed numerical/document check from a demonstration. |
+| Failure evidence | The skill tells the reader to preserve output, treat tracebacks or missing pass markers as failures, and record the host build and run details. |
+| GUI boundary | The skill lists interactive behavior that FreeCADCmd cannot verify and says to keep those acceptance checks open for the real GUI. |
+
+**Status: complete locally.** Added the `freecadcmd-testing` skill. On the local
+FreeCAD 26.3.0 build, a scripted box check using the documented invocation
+asserted a valid shape and a volume of 600 mm³ within 0.001 mm³. The same check
+passed with temporary `--user-cfg`, `--system-cfg`, and `--log-file` paths.
+FreeCAD still warned that it could not create its default cache directory
+under the read-only home; this did not affect the scripted assertion. GUI
+acceptance claims still require their named GUI checks. The skill is at
+[`../.agents/skills/freecadcmd-testing/SKILL.md`](../.agents/skills/freecadcmd-testing/SKILL.md).
+The unit suite passed (146 tests, 10 optional skips), and
+`pre-commit run --all-files` passed with the pinned tools installed in `.venv`.
+The repository Git hook is installed.
 
 ## End-to-end verification and release tasks
 
